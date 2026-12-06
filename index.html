@@ -1,0 +1,2074 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMZ Watch · 选品监控系统（纯静态原型）</title>
+  <style>
+    :root {
+      --sidebar-bg: #0E332C;
+      --sidebar-hover: #16463D;
+      --brand: #125B4C;
+      --brand-dark: #0B4136;
+      --brand-soft: #E6F4F0;
+      --canvas: #F5F7F6;
+      --card: #FFFFFF;
+      --border: #E2E8E5;
+      --border-strong: #CBD5D0;
+      --text-main: #182622;
+      --text-sub: #556660;
+      --text-muted: #879690;
+      --ok-bg: #E7F6EF;
+      --ok-text: #0F7652;
+      --ok-border: #BCE6D3;
+      --warn-bg: #FFF9EB;
+      --warn-soft: #FEF3C7;
+      --warn-text: #B45309;
+      --warn-border: #F5D08A;
+      --err-bg: #FEF2F2;
+      --err-text: #C81E1E;
+      --err-border: #FECACA;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+      --shadow-sm: 0 1px 3px rgba(14, 51, 44, 0.05), 0 1px 2px rgba(14, 51, 44, 0.03);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: var(--canvas);
+      color: var(--text-main);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 整体左右分栏布局 */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* ================= 左侧固定导航栏 (232px) ================= */
+    .sidebar {
+      width: 232px;
+      flex-shrink: 0;
+      background-color: var(--sidebar-bg);
+      color: #ECF5F2;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 18px 14px;
+      user-select: none;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 4px 8px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--brand-soft);
+      color: var(--sidebar-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      color: #FFFFFF;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: rgba(214, 240, 233, 0.68);
+      margin-top: 2px;
+    }
+
+    .nav-group-label {
+      font-size: 11px;
+      color: rgba(214, 240, 233, 0.48);
+      padding: 16px 10px 8px;
+      letter-spacing: 0.6px;
+    }
+
+    .nav-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    /* 仅有的可点击导航项 */
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      color: rgba(236, 245, 242, 0.82);
+      font-size: 13px;
+      font-weight: 500;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-item:hover {
+      background-color: var(--sidebar-hover);
+      color: #FFFFFF;
+    }
+
+    .nav-item.active {
+      background-color: var(--brand-soft);
+      color: var(--sidebar-bg);
+      font-weight: 600;
+    }
+
+    .nav-item-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .nav-badge {
+      font-size: 11px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #E2F2EE;
+      font-weight: 600;
+    }
+
+    .nav-item.active .nav-badge {
+      background: rgba(14, 51, 44, 0.12);
+      color: var(--sidebar-bg);
+    }
+
+    .sidebar-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .side-status-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+    }
+
+    .side-status-label {
+      font-size: 11px;
+      color: rgba(214, 240, 233, 0.62);
+      margin-bottom: 5px;
+    }
+
+    .side-status-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #FFFFFF;
+    }
+
+    .dot-green {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #34D399;
+      box-shadow: 0 0 6px rgba(52, 211, 153, 0.75);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .side-status-warn {
+      font-size: 11px;
+      color: #FCD34D;
+      margin-top: 3px;
+      padding-left: 14px;
+    }
+
+    .side-schedule-text {
+      font-size: 11px;
+      color: rgba(214, 240, 233, 0.72);
+      line-height: 1.45;
+    }
+
+    /* ================= 右侧主工作区 ================= */
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      padding: 20px 26px 36px;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    .view-panel {
+      display: none;
+    }
+
+    .view-panel.active {
+      display: block;
+    }
+
+    /* 模块顶部栏 */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 20px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 16px;
+    }
+
+    .topbar-date {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .topbar-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      letter-spacing: -0.2px;
+    }
+
+    .topbar-subtitle {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-top: 2px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .scan-meta {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-right: 2px;
+    }
+
+    .scan-meta strong {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    /* ================= 纯静态视觉占位控件（不可点击、无交互） ================= */
+    .static-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      user-select: none;
+      cursor: default;
+    }
+
+    .pill-running {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border: 1px solid var(--ok-border);
+    }
+
+    .pill-stopped {
+      background: #F1F5F4;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .pill-warn {
+      background: var(--warn-soft);
+      color: var(--warn-text);
+      border: 1px solid var(--warn-border);
+    }
+
+    .pill-err {
+      background: var(--err-bg);
+      color: var(--err-text);
+      border: 1px solid var(--err-border);
+    }
+
+    .static-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      user-select: none;
+      cursor: default;
+      white-space: nowrap;
+    }
+
+    .static-btn-primary {
+      background: var(--brand);
+      color: #FFFFFF;
+      border: 1px solid var(--brand);
+    }
+
+    .static-btn-outline {
+      background: #FFFFFF;
+      color: var(--text-main);
+      border: 1px solid var(--border-strong);
+    }
+
+    .static-btn-soft {
+      background: var(--brand-soft);
+      color: var(--brand);
+      border: 1px solid #C6E4DC;
+    }
+
+    .static-btn-danger-text {
+      background: var(--err-bg);
+      color: var(--err-text);
+      border: 1px solid var(--err-border);
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      user-select: none;
+      cursor: default;
+    }
+
+    .static-btn-sm {
+      padding: 4px 10px;
+      font-size: 11.5px;
+      border-radius: 6px;
+    }
+
+    .static-input {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #FAFCFB;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 7px 12px;
+      color: var(--text-muted);
+      font-size: 12px;
+      user-select: none;
+      cursor: default;
+    }
+
+    .static-input-value {
+      color: var(--text-main);
+      font-weight: 500;
+    }
+
+    /* ================= 模块 1：今日新品 ================= */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-card.highlight {
+      background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 100%);
+      border-color: var(--brand-dark);
+      color: #FFFFFF;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-sub);
+      font-weight: 500;
+    }
+
+    .kpi-card.highlight .kpi-label {
+      color: rgba(230, 244, 240, 0.85);
+    }
+
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 700;
+      margin: 6px 0 4px;
+      letter-spacing: -0.5px;
+      line-height: 1.15;
+    }
+
+    .kpi-foot {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .kpi-card.highlight .kpi-foot {
+      color: rgba(230, 244, 240, 0.82);
+    }
+
+    .kpi-foot.warn {
+      color: var(--warn-text);
+      font-weight: 600;
+    }
+
+    /* 7 天日期切换条 */
+    .date-strip {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 6px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 16px;
+      user-select: none;
+    }
+
+    .date-cell {
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: transparent;
+      cursor: default;
+    }
+
+    .date-cell.selected {
+      background: var(--brand);
+      color: #FFFFFF;
+    }
+
+    .date-cell-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .date-cell.selected .date-cell-title {
+      color: #FFFFFF;
+    }
+
+    .date-cell-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .date-cell.selected .date-cell-sub {
+      color: rgba(230, 244, 240, 0.88);
+    }
+
+    /* 列表工具栏 */
+    .list-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .list-toolbar-left {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .section-heading {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .page-info {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .list-toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* 3 列商品卡片网格 */
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .product-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .product-thumb {
+      height: 168px;
+      background: linear-gradient(145deg, #F3F7F5 0%, #E9F0ED 100%);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .badge-new {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border: 1px solid var(--ok-border);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+    }
+
+    .product-body {
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .product-meta-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .seller-tag {
+      font-family: Consolas, Monaco, monospace;
+      color: var(--brand);
+      font-weight: 600;
+      background: var(--brand-soft);
+      padding: 1px 7px;
+      border-radius: 5px;
+    }
+
+    .product-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      line-height: 1.42;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      min-height: 37px;
+    }
+
+    .product-asin-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+      font-size: 12px;
+    }
+
+    .mono {
+      font-family: Consolas, Monaco, "Courier New", monospace;
+    }
+
+    .asin-code {
+      color: var(--text-sub);
+      font-size: 11.5px;
+    }
+
+    .price-tag {
+      font-weight: 700;
+      color: var(--text-main);
+      font-size: 13.5px;
+    }
+
+    /* 商品卡片底部预留区：确认反查 + 反查关键词展示小方框 */
+    .reverse-lookup-zone {
+      background: #F8FAF9;
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .keyword-box {
+      flex: 1;
+      min-height: 30px;
+      background: #EEF2F0;
+      border: 1px solid #DCE4E0;
+      border-radius: 6px;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .kw-chip {
+      background: #FFFFFF;
+      border: 1px solid var(--border-strong);
+      color: var(--brand-dark);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .kw-placeholder {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* ================= 模块 2：手动裂变 ================= */
+    .entry-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 16px;
+    }
+
+    .entry-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .entry-input-long {
+      flex: 1;
+    }
+
+    .entry-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    .seed-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 15px;
+    }
+
+    .seed-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .seed-card.stale-warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+
+    .seed-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .seed-seller-id {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      letter-spacing: 0.2px;
+    }
+
+    .seed-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid rgba(0, 0, 0, 0.05);
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    .seed-stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .seed-stat-val {
+      font-weight: 600;
+      color: var(--text-main);
+      margin-top: 1px;
+    }
+
+    .seed-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px solid rgba(0, 0, 0, 0.06);
+    }
+
+    .static-checkbox {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--text-sub);
+      font-weight: 500;
+      user-select: none;
+    }
+
+    .check-box-icon {
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      border: 1.5px solid var(--border-strong);
+      background: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: #FFFFFF;
+    }
+
+    .check-box-icon.checked {
+      background: var(--brand);
+      border-color: var(--brand);
+    }
+
+    /* ================= 模块 3：店铺管理 ================= */
+    .subtab-bar {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
+      user-select: none;
+    }
+
+    .subtab-item {
+      padding: 7px 15px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-sub);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .subtab-item:hover {
+      color: var(--text-main);
+      background: #F2F6F4;
+    }
+
+    .subtab-item.active {
+      background: var(--brand);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .subview {
+      display: none;
+    }
+
+    .subview.active {
+      display: block;
+    }
+
+    .control-strip {
+      background: #EDF4F1;
+      border: 1px solid #CFE0DA;
+      border-radius: var(--radius-lg);
+      padding: 13px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .control-strip-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .control-strip-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--brand-dark);
+    }
+
+    .control-strip-desc {
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    .control-strip-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .range-box {
+      width: 58px;
+      text-align: center;
+      justify-content: center;
+      background: #FFFFFF;
+    }
+
+    /* 通用数据表格 */
+    .table-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 780px;
+    }
+
+    thead tr {
+      background: #F8FAF9;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      text-align: left;
+      padding: 11px 16px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 11px 16px;
+      border-bottom: 1px solid #EEF2F0;
+      font-size: 12.5px;
+      color: var(--text-main);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr.warn-row {
+      background: #FFFDF5;
+    }
+
+    .store-cell {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .store-index {
+      font-family: Consolas, Monaco, monospace;
+      font-weight: 700;
+      color: var(--brand);
+      background: var(--brand-soft);
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 11.5px;
+    }
+
+    .store-name {
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .store-id-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .op-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .static-switch {
+      width: 34px;
+      height: 19px;
+      border-radius: 999px;
+      background: var(--brand);
+      position: relative;
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    .static-switch::after {
+      content: "";
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      position: absolute;
+      top: 3px;
+      right: 3px;
+    }
+
+    .static-switch.off {
+      background: #CBD5D0;
+    }
+
+    .static-switch.off::after {
+      right: auto;
+      left: 3px;
+    }
+
+    /* 异常与基础设置面板 */
+    .panel-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 16px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .panel-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .panel-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .anomaly-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .anomaly-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+    }
+
+    .anomaly-item.error {
+      background: var(--err-bg);
+      border-color: var(--err-border);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px 18px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-field.full {
+      grid-column: 1 / -1;
+    }
+
+    .form-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    .form-footer {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    @media (max-width: 1100px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .product-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 820px) {
+      .app-shell {
+        flex-direction: column;
+      }
+      .sidebar {
+        width: 100%;
+        height: auto;
+        position: static;
+      }
+      .product-grid,
+      .seed-grid,
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+      .date-strip {
+        overflow-x: auto;
+        display: flex;
+      }
+      .date-cell {
+        min-width: 108px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== 左侧固定深墨绿导航栏 ==================== -->
+    <aside class="sidebar">
+      <div>
+        <div class="brand-box">
+          <div class="brand-logo">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">AMZ Watch</div>
+            <div class="brand-sub">店铺上新监控</div>
+          </div>
+        </div>
+
+        <div class="nav-group-label">监控工作台</div>
+        <ul class="nav-list">
+          <li class="nav-item active" data-target="view-arrivals" onclick="switchMainView('view-arrivals')">
+            <span class="nav-item-left">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+              <span>今日新品</span>
+            </span>
+            <span class="nav-badge">18</span>
+          </li>
+
+          <li class="nav-item" data-target="view-fission" onclick="switchMainView('view-fission')">
+            <span class="nav-item-left">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+              </svg>
+              <span>手动裂变</span>
+            </span>
+            <span class="nav-badge">12</span>
+          </li>
+
+          <li class="nav-item" data-target="view-stores" onclick="switchMainView('view-stores')">
+            <span class="nav-item-left">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 9l1.8-5h14.4L21 9" />
+                <path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9z" />
+                <path d="M9 14h6" />
+              </svg>
+              <span>店铺管理</span>
+            </span>
+            <span class="nav-badge">200</span>
+          </li>
+        </ul>
+      </div>
+
+      <!-- 左下角静态监控状态说明 -->
+      <div class="sidebar-footer">
+        <div class="side-status-card">
+          <div class="side-status-label">监控状态</div>
+          <div class="side-status-row">
+            <span class="dot-green"></span>
+            <span>200 个店铺运行中</span>
+          </div>
+          <div class="side-status-warn">1 个需要关注</div>
+        </div>
+
+        <div class="side-status-card">
+          <div class="side-status-label">自动采集时段说明</div>
+          <div class="side-schedule-text">每日 09:00–15:00 自动采集</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== 右侧浅灰白主工作区 ==================== -->
+    <main class="main-area">
+      <div class="container">
+
+        <!-- ======================================================= -->
+        <!-- 模块 1：今日新品                                         -->
+        <!-- ======================================================= -->
+        <section id="view-arrivals" class="view-panel active">
+          <!-- 顶部栏 -->
+          <div class="topbar">
+            <div>
+              <div class="topbar-date">2026年12月6日 星期日</div>
+              <h1 class="topbar-title">今日新品</h1>
+            </div>
+            <div class="topbar-right">
+              <span class="scan-meta">最近扫描时间：<strong>今日 14:35</strong></span>
+              <span class="static-pill pill-running">● 自动扫描运行中</span>
+              <span class="static-btn static-btn-primary">手动触发扫描</span>
+            </div>
+          </div>
+
+          <!-- 第一行：4 个 KPI 统计卡片 -->
+          <div class="kpi-grid">
+            <div class="kpi-card highlight">
+              <div class="kpi-label">今天新增商品</div>
+              <div class="kpi-value">18</div>
+              <div class="kpi-foot">来自 11 个监控店铺</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-label">监控店铺数</div>
+              <div class="kpi-value">200</div>
+              <div class="kpi-foot">199 个已开启监控</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-label">近七天新增</div>
+              <div class="kpi-value">246</div>
+              <div class="kpi-foot">按自然日归档店铺上新增量</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-label">异常店铺</div>
+              <div class="kpi-value">1</div>
+              <div class="kpi-foot warn">⚠ 1 个店铺需关注核查</div>
+            </div>
+          </div>
+
+          <!-- 第二行：7 天日期切换条 -->
+          <div class="date-strip">
+            <div class="date-cell selected">
+              <div class="date-cell-title">今天</div>
+              <div class="date-cell-sub">12/06 · 18 件</div>
+            </div>
+            <div class="date-cell">
+              <div class="date-cell-title">昨天</div>
+              <div class="date-cell-sub">12/05 · 39 件</div>
+            </div>
+            <div class="date-cell">
+              <div class="date-cell-title">前天</div>
+              <div class="date-cell-sub">12/04 · 31 件</div>
+            </div>
+            <div class="date-cell">
+              <div class="date-cell-title">3天前</div>
+              <div class="date-cell-sub">12/03 · 44 件</div>
+            </div>
+            <div class="date-cell">
+              <div class="date-cell-title">4天前</div>
+              <div class="date-cell-sub">12/02 · 36 件</div>
+            </div>
+            <div class="date-cell">
+              <div class="date-cell-title">5天前</div>
+              <div class="date-cell-sub">12/01 · 42 件</div>
+            </div>
+            <div class="date-cell">
+              <div class="date-cell-title">6天前</div>
+              <div class="date-cell-sub">11/30 · 36 件</div>
+            </div>
+          </div>
+
+          <!-- 第三行：列表工具栏 -->
+          <div class="list-toolbar">
+            <div class="list-toolbar-left">
+              <h2 class="section-heading">2026-12-06 新增上架商品</h2>
+              <span class="page-info">共 18 件 · 第 1 / 3 页</span>
+            </div>
+            <div class="list-toolbar-right">
+              <div class="static-input" style="width: 230px;">
+                <span>搜索标题、ASIN 或店铺</span>
+                <span>⌕</span>
+              </div>
+              <div class="static-input" style="width: 165px;">
+                <span class="static-input-value">全部监控店铺</span>
+                <span>▾</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 第四行：新品卡片网格（3列 × 2行 = 6个模拟商品） -->
+          <div class="product-grid">
+            <!-- 商品 1 -->
+            <article class="product-card">
+              <div class="product-thumb">
+                <span class="badge-new">NEW</span>
+                <svg width="78" height="78" viewBox="0 0 100 100" fill="none">
+                  <rect x="22" y="18" width="56" height="64" rx="18" fill="#D5ECE5" stroke="#125B4C" stroke-width="2.2" />
+                  <line x1="34" y1="44" x2="66" y2="44" stroke="#125B4C" stroke-width="2.2" stroke-linecap="round" />
+                  <line x1="34" y1="56" x2="66" y2="56" stroke="#125B4C" stroke-width="2.2" stroke-linecap="round" />
+                </svg>
+              </div>
+              <div class="product-body">
+                <div class="product-meta-top">
+                  <span class="seller-tag">#001 · A23HCQOZTO6SRY</span>
+                  <span>发现时间 10:25</span>
+                </div>
+                <div class="product-title">Half-Finger Exfoliating Bath Gloves, Heavy Textured Body Scrub Shower Mitt 2 Pairs</div>
+                <div class="product-asin-row">
+                  <span class="asin-code mono">ASIN: B0DP4K9X2M</span>
+                  <span class="price-tag">$11.99</span>
+                </div>
+              </div>
+              <div class="reverse-lookup-zone">
+                <span class="static-btn static-btn-soft static-btn-sm">确认反查</span>
+                <div class="keyword-box">
+                  <span class="kw-chip">exfoliating bath gloves</span>
+                  <span class="kw-chip">body scrub mitt</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- 商品 2 -->
+            <article class="product-card">
+              <div class="product-thumb">
+                <span class="badge-new">NEW</span>
+                <svg width="78" height="78" viewBox="0 0 100 100" fill="none">
+                  <circle cx="50" cy="50" r="28" fill="#FEF3C7" stroke="#B45309" stroke-width="2.2" stroke-dasharray="5 3" />
+                  <circle cx="50" cy="68" r="10" fill="#A7F3D0" stroke="#0F7652" stroke-width="2" />
+                </svg>
+              </div>
+              <div class="product-body">
+                <div class="product-meta-top">
+                  <span class="seller-tag">#002 · A1XG5R9IHBZ60F</span>
+                  <span>发现时间 10:42</span>
+                </div>
+                <div class="product-title">Handmade Lucky Little Hippo Braided Bracelet, Adjustable Rope Inspirational Gift for Her</div>
+                <div class="product-asin-row">
+                  <span class="asin-code mono">ASIN: B0DP7R3L8Q</span>
+                  <span class="price-tag">$13.50</span>
+                </div>
+              </div>
+              <div class="reverse-lookup-zone">
+                <span class="static-btn static-btn-outline static-btn-sm">确认反查</span>
+                <div class="keyword-box">
+                  <span class="kw-placeholder">点击确认反查后显示核心关键词</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- 商品 3 -->
+            <article class="product-card">
+              <div class="product-thumb">
+                <span class="badge-new">NEW</span>
+                <svg width="78" height="78" viewBox="0 0 100 100" fill="none">
+                  <rect x="20" y="34" width="60" height="36" rx="8" fill="#E2E8F0" stroke="#475569" stroke-width="2.2" />
+                  <line x1="30" y1="46" x2="70" y2="46" stroke="#64748B" stroke-width="3" stroke-linecap="round" />
+                  <line x1="30" y1="58" x2="70" y2="58" stroke="#64748B" stroke-width="3" stroke-linecap="round" />
+                </svg>
+              </div>
+              <div class="product-body">
+                <div class="product-meta-top">
+                  <span class="seller-tag">#004 · A1TZBQ637F9O46</span>
+                  <span>发现时间 11:08</span>
+                </div>
+                <div class="product-title">Silicone Kitchen Utensil Rest with Drip Pad, Countertop Spatula &amp; Ladle Holder</div>
+                <div class="product-asin-row">
+                  <span class="asin-code mono">ASIN: B0DP1M8T5R</span>
+                  <span class="price-tag">$12.99</span>
+                </div>
+              </div>
+              <div class="reverse-lookup-zone">
+                <span class="static-btn static-btn-soft static-btn-sm">确认反查</span>
+                <div class="keyword-box">
+                  <span class="kw-chip">silicone utensil rest</span>
+                  <span class="kw-chip">spoon holder pad</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- 商品 4 -->
+            <article class="product-card">
+              <div class="product-thumb">
+                <span class="badge-new">NEW</span>
+                <svg width="78" height="78" viewBox="0 0 100 100" fill="none">
+                  <rect x="24" y="44" width="52" height="9" rx="4.5" transform="rotate(-28 24 44)" fill="#FDE68A" stroke="#B45309" stroke-width="2" />
+                  <rect x="30" y="60" width="52" height="9" rx="4.5" transform="rotate(-28 30 60)" fill="#FCD34D" stroke="#B45309" stroke-width="2" />
+                </svg>
+              </div>
+              <div class="product-body">
+                <div class="product-meta-top">
+                  <span class="seller-tag">#005 · ANZZELEJ631GC</span>
+                  <span>发现时间 11:36</span>
+                </div>
+                <div class="product-title">Natural Silvervine Cat Chew Sticks 6 Pack, Organic Matatabi Dental Cleaning Toys</div>
+                <div class="product-asin-row">
+                  <span class="asin-code mono">ASIN: B0DN9W2V4K</span>
+                  <span class="price-tag">$9.89</span>
+                </div>
+              </div>
+              <div class="reverse-lookup-zone">
+                <span class="static-btn static-btn-outline static-btn-sm">确认反查</span>
+                <div class="keyword-box">
+                  <span class="kw-placeholder">点击确认反查后显示核心关键词</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- 商品 5 -->
+            <article class="product-card">
+              <div class="product-thumb">
+                <span class="badge-new">NEW</span>
+                <svg width="78" height="78" viewBox="0 0 100 100" fill="none">
+                  <rect x="24" y="36" width="52" height="38" rx="8" fill="#E0E7FF" stroke="#4338CA" stroke-width="2.2" />
+                  <rect x="34" y="22" width="32" height="16" rx="3" fill="#FFFFFF" stroke="#4338CA" stroke-width="2" />
+                  <circle cx="64" cy="50" r="3.5" fill="#4338CA" />
+                </svg>
+              </div>
+              <div class="product-body">
+                <div class="product-meta-top">
+                  <span class="seller-tag">#009 · A1F71A4FC31L9H</span>
+                  <span>发现时间 13:15</span>
+                </div>
+                <div class="product-title">Mini Bluetooth Thermal Label Maker, Inkless Pocket Sticker Printer for Home Pantry</div>
+                <div class="product-asin-row">
+                  <span class="asin-code mono">ASIN: B0DP8C4Y9N</span>
+                  <span class="price-tag">$23.99</span>
+                </div>
+              </div>
+              <div class="reverse-lookup-zone">
+                <span class="static-btn static-btn-soft static-btn-sm">确认反查</span>
+                <div class="keyword-box">
+                  <span class="kw-chip">mini label maker</span>
+                  <span class="kw-chip">thermal sticker printer</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- 商品 6 -->
+            <article class="product-card">
+              <div class="product-thumb">
+                <span class="badge-new">NEW</span>
+                <svg width="78" height="78" viewBox="0 0 100 100" fill="none">
+                  <rect x="24" y="22" width="52" height="56" rx="6" fill="#ECFEFF" stroke="#0E7490" stroke-width="2.2" />
+                  <line x1="24" y1="41" x2="76" y2="41" stroke="#0E7490" stroke-width="2" />
+                  <line x1="24" y1="60" x2="76" y2="60" stroke="#0E7490" stroke-width="2" />
+                  <circle cx="50" cy="31" r="2.5" fill="#0E7490" />
+                  <circle cx="50" cy="50" r="2.5" fill="#0E7490" />
+                  <circle cx="50" cy="69" r="2.5" fill="#0E7490" />
+                </svg>
+              </div>
+              <div class="product-body">
+                <div class="product-meta-top">
+                  <span class="seller-tag">#012 · A26IOPM3J8TV9Y</span>
+                  <span>发现时间 14:20</span>
+                </div>
+                <div class="product-title">Clear Acrylic 3-Drawer Makeup &amp; Desk Organizer, Stackable Vanity Storage Box</div>
+                <div class="product-asin-row">
+                  <span class="asin-code mono">ASIN: B0DP2J6H1W</span>
+                  <span class="price-tag">$18.99</span>
+                </div>
+              </div>
+              <div class="reverse-lookup-zone">
+                <span class="static-btn static-btn-outline static-btn-sm">确认反查</span>
+                <div class="keyword-box">
+                  <span class="kw-placeholder">点击确认反查后显示核心关键词</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- 模块 2：手动裂变（种子店铺池）                          -->
+        <!-- ======================================================= -->
+        <section id="view-fission" class="view-panel">
+          <!-- 顶部栏 -->
+          <div class="topbar">
+            <div>
+              <div class="topbar-date">种子店铺拓词与关联卖家挖掘</div>
+              <h1 class="topbar-title">手动裂变 / 种子店铺池</h1>
+            </div>
+            <div class="topbar-right">
+              <span class="scan-meta">当前裂变池：<strong>12 家种子店</strong>（4 家超期提醒）</span>
+              <span class="static-btn static-btn-primary">启动裂变</span>
+            </div>
+          </div>
+
+          <!-- 录入区 -->
+          <div class="entry-card">
+            <div class="entry-row">
+              <div class="static-input entry-input-long">
+                <span>输入美国站店铺链接或 Seller ID</span>
+              </div>
+              <span class="static-btn static-btn-outline">添加种子店</span>
+            </div>
+            <div class="entry-hint">超过 8 天无新 ASIN 卡片自动标黄提醒</div>
+          </div>
+
+          <!-- 种子店铺卡片区（2列网格，6张卡片，区分正常白色与浅黄警告） -->
+          <div class="seed-grid">
+            <!-- 种子卡片 1：正常白色 -->
+            <div class="seed-card">
+              <div class="seed-head">
+                <span class="seed-seller-id mono">A23HCQOZTO6SRY</span>
+                <span class="static-pill pill-running">种子店 · 活跃</span>
+              </div>
+              <div class="seed-stats">
+                <div>
+                  <div class="seed-stat-label">当前监控商品数</div>
+                  <div class="seed-stat-val">20 件</div>
+                </div>
+                <div>
+                  <div class="seed-stat-label">最后扫描时间</div>
+                  <div class="seed-stat-val mono">12-06 10:25</div>
+                </div>
+                <div>
+                  <div class="seed-stat-label">来源</div>
+                  <div class="seed-stat-val mono">manual</div>
+                </div>
+              </div>
+              <div class="seed-foot">
+                <span class="static-checkbox">
+                  <span class="check-box-icon checked">✓</span>
+                  <span>参与裂变</span>
+                </span>
+                <span class="static-btn-danger-text">删除</span>
+              </div>
+            </div>
+
+            <!-- 种子卡片 2：浅黄警告（8天无新品） -->
+            <div class="seed-card stale-warn">
+              <div class="seed-head">
+                <span class="seed-seller-id mono">A2C7NBSVZGERM3</span>
+                <span class="static-pill pill-warn">种子店 · 8天无新品</span>
+              </div>
+              <div class="seed-stats">
+                <div>
+                  <div class="seed-stat-label">当前监控商品数</div>
+                  <div class="seed-stat-val">5 件</div>
+                </div>
+                <div>
+                  <div class="seed-stat-label">最后扫描时间</div>
+                  <div class="seed-stat-val mono">11-26 11:40</div>
+                </div>
+                <div>
+                  <div class="seed-stat-label">来源</div>
+                  <div class="seed-stat-val mono">manual</div>
+                </div>
+              </div>
+              <div class="seed-foot">
+                <span class="static-checkbox">
+                  <span class="check-box-icon"></span>
+                  <span>参与裂变</span>
+                </span>
+                <span class="static-btn-danger-text">删除</span>
+              </div>
+            </div>
+
+            <!-- 种子卡片 3：正常白色 -->
+            <div class="seed-card">
+              <div class="seed-head">
+                <span class="seed-seller-id mono">A1XG5R9IHBZ60F</span>
+                <span class="static-pill pill-running">种子店 · 活跃</span>
+              </div>
+              <div class="seed-stats">
+                <div>
+                  <div class="seed-stat-label">当前监控商品数</div>
+                  <div class="seed-stat-val">18 件</div>
+                </div>
+                <div>
+                  <div class="seed-stat-label">最后扫描时间</div>
+                  <div class="seed-stat-val mono">12-06 10:42</div>
+                </div>
+                <div>
+                  <div class="seed-stat-label">来源</div>
+                  <div class="seed-stat-val mono">manual</div>
+                </div>
+              </div>
+              <div class="seed-foot">
+                <span class="static-checkbox">
+                  <span class="check-box-icon checked">✓</span>
+                  <span>参与裂变</span>
+                </span>
+                <span class="static-btn-danger-text">删除</span>
+              </div>
+            </div>
+
+            <!-- 种子卡片 4：浅黄警告（8天无新品） -->
+            <div class="seed-card stale-warn">
+              <div class="seed-head">
+                <span class="seed-seller-id mono">A2W4VMZZACJ4N</span>
+                <span class="static-pill pill-warn">种子店 · 8天无新品</span>
+              </div>
+              <div class="seed-stats">
+                <div>
+                  <div class="seed-stat-label">当前监控商品数</div>
+                  <div class="seed-stat-val">7 件</div>
+                </div>
+                <div>
+                  <div class="seed-stat-label">最后扫描时间</div>
+                  <div class="seed-stat-val mono">11-25 14:12</div>
+                </div>
+                <div>
+                  <div class="seed-stat-label">来源</div>
+                  <div class="seed-stat-val mono">manual</div>
+                </div>
+              </div>
+              <div class="seed-foot">
+                <span class="static-checkbox">
+                  <span class="check-box-icon"></span>
+                  <span>参与裂变</span>
+                </span>
+                <span class="static-btn-danger-text">删除</span>
+              </div>
+            </div>
+
+            <!-- 种子卡片 5：正常白色 -->
+            <div class="seed-card">
+              <div class="seed-head">
+                <span class="seed-seller-id mono">A1TZBQ637F9O46</span>
+                <span class="static-pill pill-running">种子店 · 活跃</span>
+              </div>
+              <div class="seed-stats">
+                <div>
+                  <div class="seed-stat-label">当前监控商品数</div>
+                  <div class="seed-stat-val">20 件</div>
+                </div>
+                <div>
+                  <div class="seed-stat-label">最后扫描时间</div>
+                  <div class="seed-stat-val mono">12-06 11:08</div>
+                </div>
+                <div>
+                  <div class="seed-stat-label">来源</div>
+                  <div class="seed-stat-val mono">manual</div>
+                </div>
+              </div>
+              <div class="seed-foot">
+                <span class="static-checkbox">
+                  <span class="check-box-icon checked">✓</span>
+                  <span>参与裂变</span>
+                </span>
+                <span class="static-btn-danger-text">删除</span>
+              </div>
+            </div>
+
+            <!-- 种子卡片 6：正常白色 -->
+            <div class="seed-card">
+              <div class="seed-head">
+                <span class="seed-seller-id mono">A3KQNXQZGXZLNJ</span>
+                <span class="static-pill pill-running">种子店 · 活跃</span>
+              </div>
+              <div class="seed-stats">
+                <div>
+                  <div class="seed-stat-label">当前监控商品数</div>
+                  <div class="seed-stat-val">15 件</div>
+                </div>
+                <div>
+                  <div class="seed-stat-label">最后扫描时间</div>
+                  <div class="seed-stat-val mono">12-05 14:50</div>
+                </div>
+                <div>
+                  <div class="seed-stat-label">来源</div>
+                  <div class="seed-stat-val mono">fission</div>
+                </div>
+              </div>
+              <div class="seed-foot">
+                <span class="static-checkbox">
+                  <span class="check-box-icon checked">✓</span>
+                  <span>参与裂变</span>
+                </span>
+                <span class="static-btn-danger-text">删除</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- 模块 3：店铺管理                                         -->
+        <!-- ======================================================= -->
+        <section id="view-stores" class="view-panel">
+          <!-- 顶部栏 -->
+          <div class="topbar">
+            <div>
+              <div class="topbar-date">卖家记号库与单窗口调度管理</div>
+              <h1 class="topbar-title">店铺管理</h1>
+            </div>
+            <div class="topbar-right">
+              <span class="static-btn static-btn-outline">批量导入</span>
+              <span class="static-btn static-btn-primary">+ 添加店铺</span>
+            </div>
+          </div>
+
+          <!-- 二级子标签切换（允许点击切换） -->
+          <div class="subtab-bar">
+            <div class="subtab-item active" data-subview="sub-monitor" onclick="switchStoreTab('sub-monitor')">监控列表</div>
+            <div class="subtab-item" data-subview="sub-logs" onclick="switchStoreTab('sub-logs')">扫描记录</div>
+            <div class="subtab-item" data-subview="sub-settings" onclick="switchStoreTab('sub-settings')">异常与基础设置</div>
+          </div>
+
+          <!-- 子视图 1：监控列表 -->
+          <div id="sub-monitor" class="subview active">
+            <!-- 浅色控制面板（静态占位） -->
+            <div class="control-strip">
+              <div class="control-strip-info">
+                <div class="control-strip-title">自动采集调度：每日 09:00–15:00，单窗口极简采集</div>
+                <div class="control-strip-desc">按固定编号顺序巡检店铺 Newest Arrivals 前 20 个 ASIN，对比本地历史快照提取当日新增。</div>
+              </div>
+              <div class="control-strip-actions">
+                <span style="font-size: 12px; color: var(--text-sub);">编号范围</span>
+                <div class="static-input range-box"><span class="static-input-value mono">1</span></div>
+                <span style="font-size: 12px; color: var(--text-sub);">至</span>
+                <div class="static-input range-box"><span class="static-input-value mono">200</span></div>
+                <span class="static-btn static-btn-primary">按范围扫描</span>
+                <span class="static-btn static-btn-outline">打开下一家</span>
+              </div>
+            </div>
+
+            <!-- 店铺数据表格（展示已导入的真实 Seller ID 示例） -->
+            <div class="table-card">
+              <table>
+                <thead>
+                  <tr>
+                    <th>编号 / 店铺名称与 Seller ID</th>
+                    <th>状态</th>
+                    <th>最近扫描时间</th>
+                    <th>每日采集时段</th>
+                    <th style="text-align: right;">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <div class="store-cell">
+                        <span class="store-index">#001</span>
+                        <div>
+                          <div class="store-name">US-Store-001</div>
+                          <div class="store-id-sub mono">A23HCQOZTO6SRY</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="static-pill pill-running">● 正常</span></td>
+                    <td class="mono">2026-12-06 10:25</td>
+                    <td class="mono">09:00–15:00</td>
+                    <td style="text-align: right;">
+                      <div class="op-group">
+                        <span class="static-btn static-btn-outline static-btn-sm">单独扫描</span>
+                        <span class="static-btn static-btn-outline static-btn-sm">打开店铺</span>
+                        <span class="static-switch"></span>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td>
+                      <div class="store-cell">
+                        <span class="store-index">#002</span>
+                        <div>
+                          <div class="store-name">US-Store-002</div>
+                          <div class="store-id-sub mono">A1XG5R9IHBZ60F</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="static-pill pill-running">● 正常</span></td>
+                    <td class="mono">2026-12-06 10:42</td>
+                    <td class="mono">09:00–15:00</td>
+                    <td style="text-align: right;">
+                      <div class="op-group">
+                        <span class="static-btn static-btn-outline static-btn-sm">单独扫描</span>
+                        <span class="static-btn static-btn-outline static-btn-sm">打开店铺</span>
+                        <span class="static-switch"></span>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td>
+                      <div class="store-cell">
+                        <span class="store-index">#003</span>
+                        <div>
+                          <div class="store-name">US-Store-003</div>
+                          <div class="store-id-sub mono">AMRQEGWUMZTI0</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="static-pill pill-running">● 正常</span></td>
+                    <td class="mono">2026-12-06 10:55</td>
+                    <td class="mono">09:00–15:00</td>
+                    <td style="text-align: right;">
+                      <div class="op-group">
+                        <span class="static-btn static-btn-outline static-btn-sm">单独扫描</span>
+                        <span class="static-btn static-btn-outline static-btn-sm">打开店铺</span>
+                        <span class="static-switch"></span>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td>
+                      <div class="store-cell">
+                        <span class="store-index">#004</span>
+                        <div>
+                          <div class="store-name">US-Store-004</div>
+                          <div class="store-id-sub mono">A1TZBQ637F9O46</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="static-pill pill-running">● 正常</span></td>
+                    <td class="mono">2026-12-06 11:08</td>
+                    <td class="mono">09:00–15:00</td>
+                    <td style="text-align: right;">
+                      <div class="op-group">
+                        <span class="static-btn static-btn-outline static-btn-sm">单独扫描</span>
+                        <span class="static-btn static-btn-outline static-btn-sm">打开店铺</span>
+                        <span class="static-switch"></span>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td>
+                      <div class="store-cell">
+                        <span class="store-index">#005</span>
+                        <div>
+                          <div class="store-name">US-Store-005</div>
+                          <div class="store-id-sub mono">ANZZELEJ631GC</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="static-pill pill-running">● 正常</span></td>
+                    <td class="mono">2026-12-06 11:36</td>
+                    <td class="mono">09:00–15:00</td>
+                    <td style="text-align: right;">
+                      <div class="op-group">
+                        <span class="static-btn static-btn-outline static-btn-sm">单独扫描</span>
+                        <span class="static-btn static-btn-outline static-btn-sm">打开店铺</span>
+                        <span class="static-switch"></span>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td>
+                      <div class="store-cell">
+                        <span class="store-index">#006</span>
+                        <div>
+                          <div class="store-name">US-Store-006</div>
+                          <div class="store-id-sub mono">A3RRCNU7ZSFE6W</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="static-pill pill-running">● 正常</span></td>
+                    <td class="mono">2026-12-06 12:04</td>
+                    <td class="mono">09:00–15:00</td>
+                    <td style="text-align: right;">
+                      <div class="op-group">
+                        <span class="static-btn static-btn-outline static-btn-sm">单独扫描</span>
+                        <span class="static-btn static-btn-outline static-btn-sm">打开店铺</span>
+                        <span class="static-switch"></span>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <tr class="warn-row">
+                    <td>
+                      <div class="store-cell">
+                        <span class="store-index" style="background: var(--warn-soft); color: var(--warn-text);">#143</span>
+                        <div>
+                          <div class="store-name">US-Store-143（待核验记号）</div>
+                          <div class="store-id-sub mono">AM11NFJD</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="static-pill pill-warn">⚠ 异常</span></td>
+                    <td class="mono">2026-12-06 14:18</td>
+                    <td class="mono">09:00–15:00</td>
+                    <td style="text-align: right;">
+                      <div class="op-group">
+                        <span class="static-btn static-btn-outline static-btn-sm">单独扫描</span>
+                        <span class="static-btn static-btn-outline static-btn-sm">打开店铺</span>
+                        <span class="static-switch off"></span>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 子视图 2：扫描记录 -->
+          <div id="sub-logs" class="subview">
+            <div class="table-card">
+              <table>
+                <thead>
+                  <tr>
+                    <th>扫描时间</th>
+                    <th>店铺 Seller ID</th>
+                    <th>任务类型</th>
+                    <th>扫描结果</th>
+                    <th>新增数量</th>
+                    <th>异常说明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="mono">2026-12-06 14:20:12</td>
+                    <td class="mono">A26IOPM3J8TV9Y</td>
+                    <td><span class="static-pill pill-stopped">自动</span></td>
+                    <td><span class="static-pill pill-running">成功有新品</span></td>
+                    <td><strong style="color: var(--ok-text);">+2</strong></td>
+                    <td style="color: var(--text-muted);">—</td>
+                  </tr>
+                  <tr>
+                    <td class="mono">2026-12-06 14:18:45</td>
+                    <td class="mono">AM11NFJD</td>
+                    <td><span class="static-pill pill-stopped">自动</span></td>
+                    <td><span class="static-pill pill-err">失败</span></td>
+                    <td>0</td>
+                    <td style="color: var(--err-text);">Seller ID 长度异常 / 店铺主页返回 404 失效</td>
+                  </tr>
+                  <tr>
+                    <td class="mono">2026-12-06 13:15:09</td>
+                    <td class="mono">A1F71A4FC31L9H</td>
+                    <td><span class="static-pill pill-stopped">自动</span></td>
+                    <td><span class="static-pill pill-running">成功有新品</span></td>
+                    <td><strong style="color: var(--ok-text);">+3</strong></td>
+                    <td style="color: var(--text-muted);">—</td>
+                  </tr>
+                  <tr>
+                    <td class="mono">2026-12-06 12:04:33</td>
+                    <td class="mono">A3RRCNU7ZSFE6W</td>
+                    <td><span class="static-pill pill-stopped">自动</span></td>
+                    <td><span class="static-pill pill-stopped">成功无新品</span></td>
+                    <td>0</td>
+                    <td style="color: var(--text-muted);">前 20 ASIN 与昨日一致</td>
+                  </tr>
+                  <tr>
+                    <td class="mono">2026-12-06 11:36:18</td>
+                    <td class="mono">ANZZELEJ631GC</td>
+                    <td><span class="static-pill pill-stopped">手动</span></td>
+                    <td><span class="static-pill pill-running">成功有新品</span></td>
+                    <td><strong style="color: var(--ok-text);">+1</strong></td>
+                    <td style="color: var(--text-muted);">—</td>
+                  </tr>
+                  <tr>
+                    <td class="mono">2026-12-06 10:55:02</td>
+                    <td class="mono">AMRQEGWUMZTI0</td>
+                    <td><span class="static-pill pill-stopped">自动</span></td>
+                    <td><span class="static-pill pill-stopped">成功无新品</span></td>
+                    <td>0</td>
+                    <td style="color: var(--text-muted);">—</td>
+                  </tr>
+                  <tr>
+                    <td class="mono">2026-12-06 10:25:41</td>
+                    <td class="mono">A23HCQOZTO6SRY</td>
+                    <td><span class="static-pill pill-stopped">自动</span></td>
+                    <td><span class="static-pill pill-running">成功有新品</span></td>
+                    <td><strong style="color: var(--ok-text);">+2</strong></td>
+                    <td style="color: var(--text-muted);">—</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 子视图 3：异常与基础设置 -->
+          <div id="sub-settings" class="subview">
+            <!-- 上半部分：异常店铺看板 -->
+            <div class="panel-card">
+              <div class="panel-head">
+                <div>
+                  <div class="panel-title">异常店铺看板</div>
+                  <div class="panel-desc">自动汇总抓取失败、触发验证码拦截或卖家记号失效的店铺记录</div>
+                </div>
+                <span class="static-pill pill-warn">当前共 2 条历史异常记录</span>
+              </div>
+
+              <div class="anomaly-list">
+                <div class="anomaly-item error">
+                  <div>
+                    <div>
+                      <strong class="mono">#143 · AM11NFJD</strong>
+                      <span class="static-pill pill-err" style="margin-left: 8px;">店铺失效 / 记号不完整</span>
+                    </div>
+                    <div style="font-size: 12px; color: var(--text-sub); margin-top: 4px;">
+                      发生时间：<span class="mono">2026-12-06 14:18</span> · 说明：访问美国站 Seller 页面返回 404，已自动暂停巡检。
+                    </div>
+                  </div>
+                  <span class="static-btn static-btn-outline static-btn-sm">移出监控</span>
+                </div>
+
+                <div class="anomaly-item">
+                  <div>
+                    <div>
+                      <strong class="mono">#006 · A3RRCNU7ZSFE6W</strong>
+                      <span class="static-pill pill-warn" style="margin-left: 8px;">曾触发狗页 / 验证码提醒</span>
+                    </div>
+                    <div style="font-size: 12px; color: var(--text-sub); margin-top: 4px;">
+                      发生时间：<span class="mono">2026-12-05 11:20</span> · 说明：冷却休息 3 分钟后重试已恢复正常。
+                    </div>
+                  </div>
+                  <span class="static-btn static-btn-outline static-btn-sm">已自动恢复</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 下半部分：基础参数配置表单（全部静态展示） -->
+            <div class="panel-card">
+              <div class="panel-head">
+                <div>
+                  <div class="panel-title">基础参数配置</div>
+                  <div class="panel-desc">采集节流防风控策略与关键词反查接口配置（静态展示占位）</div>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label class="form-label">每日自动采集时段</label>
+                  <div class="static-input">
+                    <span class="static-input-value mono">09:00 – 15:00</span>
+                    <span>🕒</span>
+                  </div>
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label">单店间隔时间（随机抖动防风控）</label>
+                  <div class="static-input">
+                    <span class="static-input-value mono">30 – 60 秒</span>
+                    <span>⏱</span>
+                  </div>
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label">每 10 家休息时长</label>
+                  <div class="static-input">
+                    <span class="static-input-value mono">3 分钟</span>
+                    <span>☕</span>
+                  </div>
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label">种子店无新品标黄阈值</label>
+                  <div class="static-input">
+                    <span class="static-input-value">8 天无新 ASIN 自动标黄</span>
+                  </div>
+                </div>
+
+                <div class="form-field full">
+                  <label class="form-label">西柚洞察 API Key（用于商品卡片「确认反查」获取核心流量词）</label>
+                  <div class="static-input">
+                    <span class="mono">请输入西柚洞察 API Key（例：xy_live_************************）</span>
+                    <span>🔑</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-footer">
+                <span class="static-btn static-btn-primary">保存设置</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- 极简 JS：仅保留左侧 3 个主菜单与「店铺管理」3 个二级子标签的视图切换 -->
+  <script>
+    function switchMainView(viewId) {
+      var panels = document.querySelectorAll('.view-panel');
+      for (var i = 0; i < panels.length; i++) {
+        panels[i].classList.toggle('active', panels[i].id === viewId);
+      }
+      var navItems = document.querySelectorAll('.nav-item');
+      for (var j = 0; j < navItems.length; j++) {
+        navItems[j].classList.toggle('active', navItems[j].getAttribute('data-target') === viewId);
+      }
+      window.scrollTo(0, 0);
+    }
+
+    function switchStoreTab(subId) {
+      var subviews = document.querySelectorAll('.subview');
+      for (var i = 0; i < subviews.length; i++) {
+        subviews[i].classList.toggle('active', subviews[i].id === subId);
+      }
+      var tabs = document.querySelectorAll('.subtab-item');
+      for (var j = 0; j < tabs.length; j++) {
+        tabs[j].classList.toggle('active', tabs[j].getAttribute('data-subview') === subId);
+      }
+    }
+  </script>
+</body>
+</html>

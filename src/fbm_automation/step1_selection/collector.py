@@ -285,32 +285,34 @@ class PersistentChromeSession:
 
         raw_info = await page.evaluate(
             """() => {
-                const selectors = [
-                    '#detailBulletsWrapper_feature_div',
-                    '#productDetails_detailBullets_sections1',
-                    '#productDetails_db_sections',
-                    '#prodDetails',
-                    '#SalesRank'
-                ];
-                let combined = '';
-                for (const sel of selectors) {
-                    const el = document.querySelector(sel);
-                    if (el && el.innerText) {
-                        combined += '\\n' + el.innerText;
+                // 使用 textContent 读取折叠手风琴面板（如 Additional details / Item details）内的隐藏行
+                const rowNodes = document.querySelectorAll(
+                    '#prodDetails tr, #detailBullets_feature_div li, #detailBulletsWrapper_feature_div li, ' +
+                    '#productDetails_detailBullets_sections1 tr, #productDetails_db_sections tr, #SalesRank'
+                );
+                const lines = [];
+                rowNodes.forEach(node => {
+                    if (node && node.textContent) {
+                        lines.push(node.textContent.replace(/\\s+/g, ' ').trim());
                     }
-                }
-                if (!combined && document.body) {
-                    combined = document.body.innerText;
+                });
+
+                let combined = lines.join('\\n');
+                if (!combined) {
+                    const fallback = document.querySelector('#prodDetails, #detailBulletsWrapper_feature_div');
+                    combined = fallback ? fallback.textContent.replace(/\\s+/g, ' ') : '';
                 }
 
                 const priceEl = document.querySelector(
                     '#corePrice_feature_div .a-price .a-offscreen, #corePriceDisplay_desktop_feature_div .a-price .a-offscreen, .a-price .a-offscreen'
                 );
                 const imgEl = document.querySelector('#landingImage, #imgBlkFront');
+                const titleEl = document.querySelector('#productTitle, #title');
 
                 return {
                     detail_text: combined,
-                    price: priceEl ? priceEl.innerText.trim() : '',
+                    title: titleEl ? titleEl.textContent.trim() : '',
+                    price: priceEl ? priceEl.textContent.trim() : '',
                     image_url: imgEl ? (imgEl.getAttribute('src') || '') : ''
                 };
             }"""
@@ -335,6 +337,7 @@ class PersistentChromeSession:
             "bsr_major_rank": bsr_major,
             "bsr_minor_rank": bsr_minor,
             "date_first_available": date_first_avail,
+            "title": raw_info.get("title") or "",
             "price": raw_info.get("price") or "",
             "image_url": raw_info.get("image_url") or "",
         }
@@ -711,6 +714,7 @@ class ScanEngine:
                                 date_first_available=detail["date_first_available"],
                                 price=detail["price"],
                                 image_url=detail["image_url"],
+                                title=detail.get("title", ""),
                                 success=True,
                             )
                         except CaptchaChallengeError as exc:

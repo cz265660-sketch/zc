@@ -203,6 +203,14 @@ class WatchDatabase:
                 conn.execute(
                     "ALTER TABLE stores ADD COLUMN fission_checked INTEGER NOT NULL DEFAULT 1"
                 )
+            seen_cols = {
+                r["name"] for r in conn.execute("PRAGMA table_info(seen_asins)").fetchall()
+            }
+            for col_name in ("title", "image_url", "price"):
+                if col_name not in seen_cols:
+                    conn.execute(
+                        f"ALTER TABLE seen_asins ADD COLUMN {col_name} TEXT NOT NULL DEFAULT ''"
+                    )
 
     def _init_default_settings(self) -> None:
         with self._connect() as conn:
@@ -446,10 +454,18 @@ class WatchDatabase:
                     conn.execute(
                         """
                         INSERT OR IGNORE INTO seen_asins
-                            (asin, first_seller_id, is_baseline, first_seen_date, first_seen_at)
-                        VALUES (?, ?, 1, ?, ?)
+                            (asin, first_seller_id, is_baseline, first_seen_date, first_seen_at, title, image_url, price)
+                        VALUES (?, ?, 1, ?, ?, ?, ?, ?)
                         """,
-                        (p["asin"], seller_id, today, now),
+                        (
+                            p["asin"],
+                            seller_id,
+                            today,
+                            now,
+                            p.get("title", ""),
+                            p.get("image_url", ""),
+                            p.get("price", ""),
+                        ),
                     )
                 conn.execute(
                     """
@@ -638,17 +654,20 @@ class WatchDatabase:
         date_first_available: str = "",
         price: str = "",
         image_url: str = "",
+        title: str = "",
         success: bool = True,
     ) -> None:
         now = now_local_str()
         status = "done" if success else "failed"
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT price, image_url FROM new_arrivals WHERE asin = ?",
+                "SELECT title, price, image_url FROM new_arrivals WHERE asin = ?",
                 (asin,),
             ).fetchone()
             if not row:
                 return
+            cur_title = row["title"] or ""
+            final_title = title if (title and (not cur_title or cur_title == asin)) else (cur_title or title)
             final_price = price or row["price"]
             final_img = image_url or row["image_url"]
             conn.execute(
@@ -658,6 +677,7 @@ class WatchDatabase:
                     bsr_major_rank = ?,
                     bsr_minor_rank = ?,
                     date_first_available = ?,
+                    title = ?,
                     price = ?,
                     image_url = ?,
                     detail_fetched_at = ?
@@ -668,6 +688,7 @@ class WatchDatabase:
                     bsr_major_rank,
                     bsr_minor_rank,
                     date_first_available,
+                    final_title,
                     final_price,
                     final_img,
                     now,
@@ -722,31 +743,40 @@ class WatchDatabase:
                 "SELECT COUNT(*) AS cnt FROM anomalies WHERE resolved = 0"
             ).fetchone()["cnt"]
 
-            # 组装近 7 天日期条统计
-            day_counts_rows = conn.execute(
-                """
-                SELECT discovered_date, COUNT(*) AS cnt
-                FROM new_arrivals
-                WHERE discovered_date >= ?
-                GROUP BY discovered_date
-                """,
-                (seven_days_ago,),
-            ).fetchall()
-            day_map = {r["discovered_date"]: r["cnt"] for r in day_counts_rows}
+            # 组装 4 格日期条统计：今天 / 昨天 / 前天 / 更早
+            d_today = datetime.now()
+            d_yest = d_today - timedelta(days=1)
+            d_before = d_today - timedelta(days=2)
+            d_earlier = d_today - timedelta(days=3)
 
-        labels = ["今天", "昨天", "前天", "3天前", "4天前", "5天前", "6天前"]
-        date_strip: list[dict[str, Any]] = []
-        for idx in range(7):
-            d_obj = datetime.now() - timedelta(days=idx)
-            d_str = d_obj.strftime("%Y-%m-%d")
-            date_strip.append(
-                {
-                    "date": d_str,
-                    "short_date": d_obj.strftime("%m/%d"),
-                    "label": labels[idx],
-                    "count": day_map.get(d_str, 0),
-                }
-            )
+            s_today = d_today.strftime("%Y-%m-%d")
+            s_yest = d_yest.strftime("%Y-%m-%d")
+            s_before = d_before.strftime("%Y-%m-%d")
+            s_earlier_cutoff = d_earlier.strftime("%Y-%m-%d")
+
+            cnt_today = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM new_arrivals WHERE discovered_date = ?",
+                (s_today,),
+            ).fetchone()["cnt"]
+            cnt_yest = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM new_arrivals WHERE discovered_date = ?",
+                (s_yest,),
+            ).fetchone()["cnt"]
+            cnt_before = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM new_arrivals WHERE discovered_date = ?",
+                (s_before,),
+            ).fetchone()["cnt"]
+            cnt_earlier = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM new_arrivals WHERE discovered_date <= ?",
+                (s_earlier_cutoff,),
+            ).fetchone()["cnt"]
+
+        date_strip: list[dict[str, Any]] = [
+            {"date": s_today, "short_date": d_today.strftime("%m/%d"), "label": "今天", "count": cnt_today or 0},
+            {"date": s_yest, "short_date": d_yest.strftime("%m/%d"), "label": "昨天", "count": cnt_yest or 0},
+            {"date": s_before, "short_date": d_before.strftime("%m/%d"), "label": "前天", "count": cnt_before or 0},
+            {"date": "earlier", "short_date": f"{d_earlier.strftime('%m/%d')} 及以前", "label": "更早", "count": cnt_earlier or 0},
+        ]
 
         return {
             "today_date": today,
@@ -774,8 +804,15 @@ class WatchDatabase:
         page_size: int = 30,
     ) -> dict[str, Any]:
         date_val = target_date or today_local_str()
-        clauses = ["discovered_date = ?"]
-        params: list[Any] = [date_val]
+        if date_val == "earlier":
+            cutoff_3d = (datetime.now() - timedelta(days=3)).strftime("%Y-%m-%d")
+            clauses = ["discovered_date <= ?"]
+            params: list[Any] = [cutoff_3d]
+            order_sql = "discovered_date DESC, id DESC"
+        else:
+            clauses = ["discovered_date = ?"]
+            params = [date_val]
+            order_sql = "id DESC"
 
         if seller_id:
             clauses.append("seller_id = ?")
@@ -798,7 +835,7 @@ class WatchDatabase:
                 f"""
                 SELECT * FROM new_arrivals
                 WHERE {where_sql}
-                ORDER BY id DESC
+                ORDER BY {order_sql}
                 LIMIT ? OFFSET ?
                 """,
                 [*params, page_size, offset],

@@ -208,9 +208,9 @@
     .kpi-card.highlight .kpi-foot { color: rgba(230, 244, 240, 0.82); }
     .kpi-foot.warn { color: var(--warn-text); font-weight: 600; }
 
-    /* 7天日期切换条 */
+    /* 4格日期切换条：今天 / 昨天 / 前天 / 更早 */
     .date-strip {
-      display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
       background: var(--card); border: 1px solid var(--border);
       border-radius: var(--radius-lg); padding: 6px; box-shadow: var(--shadow-sm); margin-bottom: 16px;
     }
@@ -942,8 +942,11 @@
         page_size: '30',
       });
       const data = await api(`/api/arrivals?${params.toString()}`);
-      document.getElementById('arrivals-heading').textContent = `${data.date} 新增上架商品`;
-      document.getElementById('arrivals-page-info').textContent = `共 ${data.total} 件`;
+      const headingLabel = data.date === 'earlier' ? '更早历史新增商品' : `${data.date} 新增上架商品`;
+      document.getElementById('arrivals-heading').textContent = headingLabel;
+      const totalPages = Math.max(1, Math.ceil((data.total || 0) / data.page_size));
+      document.getElementById('arrivals-page-info').textContent =
+        `共 ${data.total} 件 · 第 ${data.page} / ${totalPages} 页`;
 
       const container = document.getElementById('arrivals-container');
       if (!data.items.length) {
@@ -1003,7 +1006,12 @@
               <div class="keyword-box">预留：搜前 5 竞品 ASIN 西柚词库分析</div>
             </div>
           </article>`;
-      }).join('')}</div>`;
+      }).join('')}</div>` + (totalPages > 1 ? `
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-top:20px;">
+          <button class="btn btn-outline btn-rect btn-sm" ${data.page <= 1 ? 'disabled' : ''} onclick="loadArrivals(${data.page - 1})">← 上一页</button>
+          <span style="font-size:12.5px;color:var(--text-sub);font-weight:600;">第 ${data.page} / ${totalPages} 页（共 ${data.total} 件）</span>
+          <button class="btn btn-outline btn-rect btn-sm" ${data.page >= totalPages ? 'disabled' : ''} onclick="loadArrivals(${data.page + 1})">下一页 →</button>
+        </div>` : '');
     }
 
     /* ================= 店铺管理与每日异常快速筛选 ================= */

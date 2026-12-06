@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import ctypes
 import logging
 import sys
 from contextlib import asynccontextmanager
@@ -11,19 +12,44 @@ from typing import Any
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
+from fbm_automation.config import PROJECT_ROOT
 from fbm_automation.step1_selection.collector import ScanEngine
 from fbm_automation.step1_selection.db import WatchDatabase
+
+
+def _disable_windows_console_quick_edit() -> None:
+    """禁用 Windows CMD/PowerShell 快速编辑模式，防止鼠标误点黑框导致 stdout 挂起卡死整个事件循环。"""
+    if sys.platform != "win32":
+        return
+    try:
+        kernel32 = ctypes.windll.kernel32
+        stdin_handle = kernel32.GetStdHandle(-10)  # STD_INPUT_HANDLE
+        mode = ctypes.c_uint32()
+        if kernel32.GetConsoleMode(stdin_handle, ctypes.byref(mode)):
+            # 清除 ENABLE_QUICK_EDIT_MODE (0x0040)，保留 ENABLE_EXTENDED_FLAGS (0x0080)
+            new_mode = (mode.value & ~0x0040) | 0x0080
+            kernel32.SetConsoleMode(stdin_handle, new_mode)
+    except Exception:
+        pass
+
 
 # 确保 Windows 下使用 ProactorEventLoop 以支持 Playwright 启动本地 Chrome 子进程
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+    _disable_windows_console_quick_edit()
 
+LOG_DIR = PROJECT_ROOT / "logs"
+LOG_DIR.mkdir(parents=True, exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    handlers=[
+        logging.FileHandler(LOG_DIR / "amz_watch.log", encoding="utf-8"),
+        logging.StreamHandler(sys.stdout),
+    ],
 )
 logger = logging.getLogger("amz_watch.server")
 
@@ -45,7 +71,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="AMZ Watch · 选品监控系统",
-    version="0.1.0",
+    version="0.1.1",
     lifespan=lifespan,
 )
 
@@ -77,12 +103,16 @@ class UpdateSettingsReq(BaseModel):
 
 
 @app.get("/", include_in_schema=False)
-async def serve_dashboard() -> FileResponse:
-    return FileResponse(WEB_DIR / "index.html")
+def serve_dashboard() -> HTMLResponse:
+    html_content = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    return HTMLResponse(
+        content=html_content,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/api/dashboard")
-async def api_dashboard() -> dict[str, Any]:
+def api_dashboard() -> dict[str, Any]:
     return {
         "overview": db.get_dashboard_overview(),
         "engine": engine.get_status(),
@@ -90,7 +120,7 @@ async def api_dashboard() -> dict[str, Any]:
 
 
 @app.get("/api/arrivals")
-async def api_arrivals(
+def api_arrivals(
     date: str = Query(default=""),
     seller_id: str = Query(default=""),
     keyword: str = Query(default=""),
@@ -107,20 +137,19 @@ async def api_arrivals(
 
 
 @app.get("/api/stores")
-async def api_list_stores(only_seeds: bool = Query(default=False)) -> dict[str, Any]:
+def api_list_stores(only_seeds: bool = Query(default=False)) -> dict[str, Any]:
     items = db.list_stores(only_seeds=only_seeds)
     return {"total": len(items), "items": items}
 
 
 @app.post("/api/stores/import")
-async def api_import_stores(req: ImportStoresReq) -> dict[str, Any]:
+def api_import_stores(req: ImportStoresReq) -> dict[str, Any]:
     lines = [
         part.strip()
         for line in (req.raw_text or "").splitlines()
         for part in line.replace(",", " ").split()
         if part.strip()
     ]
-    # 若用户输入包含完整 URL，则按行保留以便解析 query 参数
     if "http" in (req.raw_text or "").lower():
         lines = [ln.strip() for ln in req.raw_text.splitlines() if ln.strip()]
 
@@ -136,13 +165,13 @@ async def api_import_stores(req: ImportStoresReq) -> dict[str, Any]:
 
 
 @app.post("/api/stores/reload-seeds")
-async def api_reload_seeds() -> dict[str, Any]:
+def api_reload_seeds() -> dict[str, Any]:
     added = db.seed_from_txt()
     return {"ok": True, "added": added}
 
 
 @app.post("/api/stores/{store_id}/toggle")
-async def api_toggle_store(store_id: int, req: ToggleStoreReq) -> dict[str, Any]:
+def api_toggle_store(store_id: int, req: ToggleStoreReq) -> dict[str, Any]:
     ok = db.toggle_store(store_id, req.enabled)
     if not ok:
         raise HTTPException(status_code=404, detail="店铺不存在")
@@ -150,7 +179,7 @@ async def api_toggle_store(store_id: int, req: ToggleStoreReq) -> dict[str, Any]
 
 
 @app.delete("/api/stores/{store_id}")
-async def api_delete_store(store_id: int) -> dict[str, Any]:
+def api_delete_store(store_id: int) -> dict[str, Any]:
     ok = db.delete_store(store_id)
     if not ok:
         raise HTTPException(status_code=404, detail="店铺不存在")
@@ -191,7 +220,6 @@ async def api_start_scan(req: StartScanReq) -> dict[str, Any]:
     elif req.mode == "all_enabled":
         stores = db.get_stores_for_scan(skip_scanned_today=False)
     else:
-        # 默认断点续扫今日尚未扫描的启用店铺；若今日全部扫完则提示或补抓详情
         stores = db.get_stores_for_scan(skip_scanned_today=True)
         if not stores:
             pending_details = db.get_pending_detail_arrivals()
@@ -221,17 +249,17 @@ async def api_stop_scan() -> dict[str, Any]:
 
 
 @app.get("/api/logs")
-async def api_logs(limit: int = Query(default=100, ge=1, le=500)) -> dict[str, Any]:
+def api_logs(limit: int = Query(default=100, ge=1, le=500)) -> dict[str, Any]:
     return {"items": db.list_scan_logs(limit=limit)}
 
 
 @app.get("/api/anomalies")
-async def api_anomalies() -> dict[str, Any]:
+def api_anomalies() -> dict[str, Any]:
     return {"items": db.list_anomalies(include_resolved=False)}
 
 
 @app.post("/api/anomalies/{anomaly_id}/resolve")
-async def api_resolve_anomaly(anomaly_id: int) -> dict[str, Any]:
+def api_resolve_anomaly(anomaly_id: int) -> dict[str, Any]:
     ok = db.resolve_anomaly(anomaly_id)
     if not ok:
         raise HTTPException(status_code=404, detail="异常记录不存在")
@@ -239,12 +267,12 @@ async def api_resolve_anomaly(anomaly_id: int) -> dict[str, Any]:
 
 
 @app.get("/api/settings")
-async def api_get_settings() -> dict[str, Any]:
+def api_get_settings() -> dict[str, Any]:
     return {"settings": db.get_settings()}
 
 
 @app.post("/api/settings")
-async def api_save_settings(req: UpdateSettingsReq) -> dict[str, Any]:
+def api_save_settings(req: UpdateSettingsReq) -> dict[str, Any]:
     updated = db.update_settings(req.settings)
     return {"ok": True, "settings": updated}
 
@@ -252,7 +280,16 @@ async def api_save_settings(req: UpdateSettingsReq) -> dict[str, Any]:
 def run_server(host: str = "127.0.0.1", port: int = 8765) -> None:
     if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
-    config = uvicorn.Config(app=app, host=host, port=port, loop="asyncio", log_level="info")
+        _disable_windows_console_quick_edit()
+    config = uvicorn.Config(
+        app=app,
+        host=host,
+        port=port,
+        loop="asyncio",
+        log_level="warning",
+        access_log=False,
+        timeout_keep_alive=5,
+    )
     server = uvicorn.Server(config)
     asyncio.run(server.serve())
 

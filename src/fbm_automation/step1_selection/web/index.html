@@ -734,15 +734,22 @@
     }
 
     async function api(url, opts = {}) {
-      const res = await fetch(url, {
-        headers: { 'Content-Type': 'application/json' },
-        ...opts,
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.detail || '请求失败');
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      try {
+        const res = await fetch(url, {
+          headers: { 'Content-Type': 'application/json' },
+          signal: ctrl.signal,
+          ...opts,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.detail || '请求失败');
+        }
+        return data;
+      } finally {
+        clearTimeout(timer);
       }
-      return data;
     }
 
     function switchMainView(viewId) {
@@ -1225,20 +1232,27 @@
         .replace(/"/g, '&quot;');
     }
 
-    // 初始化加载与轮询
+    // 初始化加载与防重入轮询
+    let _pollingBusy = false;
     (async function init() {
       await refreshDashboard();
       await loadStores();
       await loadArrivals(1);
       setInterval(async () => {
-        const wasRunning = document.getElementById('live-banner').classList.contains('show');
-        await refreshDashboard();
-        const isRunning = document.getElementById('live-banner').classList.contains('show');
-        if (wasRunning && !isRunning) {
-          loadArrivals(1);
-          loadStores();
+        if (_pollingBusy) return;
+        _pollingBusy = true;
+        try {
+          const wasRunning = document.getElementById('live-banner').classList.contains('show');
+          await refreshDashboard();
+          const isRunning = document.getElementById('live-banner').classList.contains('show');
+          if (wasRunning && !isRunning) {
+            await loadArrivals(1);
+            await loadStores();
+          }
+        } finally {
+          _pollingBusy = false;
         }
-      }, 3000);
+      }, 2500);
     })();
   </script>
 </body>

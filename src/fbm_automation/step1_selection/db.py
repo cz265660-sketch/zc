@@ -1,0 +1,827 @@
+"""AMZ Watch 选品监控系统（Step 1）本地 SQLite 数据存储层。"""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+from fbm_automation.config import PROJECT_ROOT, get_sqlite_db_path
+
+SEED_SELLER_FILE = PROJECT_ROOT / "data" / "seeds" / "seller_ids.txt"
+
+DEFAULT_SETTINGS: dict[str, str] = {
+    "auto_enabled": "1",
+    "window_start": "09:00",
+    "window_end": "15:00",
+    "interval_min_sec": "30",
+    "interval_max_sec": "60",
+    "rest_every_n_stores": "10",
+    "rest_duration_sec": "180",
+    "top_n_per_store": "20",
+    "stale_days_threshold": "8",
+    "us_zip_code": "10001",
+    "detail_daily_limit": "150",
+    "xiyou_api_key": "",
+}
+
+SELLER_ID_RE = re.compile(r"\b(A[A-Z0-9]{7,20})\b")
+
+
+def now_local_str() -> str:
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def today_local_str() -> str:
+    return datetime.now().strftime("%Y-%m-%d")
+
+
+def extract_seller_id(raw_text: str) -> str:
+    """从原始输入（纯 Seller ID 或亚马逊店铺链接）中提取标准 Seller ID。"""
+    text = (raw_text or "").strip()
+    if not text:
+        return ""
+    if "amazon." in text.lower() or text.startswith("http"):
+        parsed = urlparse(text)
+        qs = parse_qs(parsed.query)
+        for key in ("me", "seller", "emi"):
+            if key in qs and qs[key]:
+                return qs[key][0].strip().upper()
+    upper = text.upper()
+    match = SELLER_ID_RE.search(upper)
+    if match:
+        return match.group(1)
+    cleaned = re.sub(r"[^A-Z0-9]", "", upper)
+    return cleaned
+
+
+class WatchDatabase:
+    """管理店铺池、基准 ASIN 库、今日新品、单店日志、异常与系统设置。"""
+
+    def __init__(self, db_path: Path | None = None) -> None:
+        self.db_path = db_path or get_sqlite_db_path()
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._init_schema()
+        self._init_default_settings()
+
+    @contextmanager
+    def _connect(self):
+        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA foreign_keys=ON;")
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def _init_schema(self) -> None:
+        with self._connect() as conn:
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS stores (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    seller_id TEXT UNIQUE NOT NULL,
+                    name TEXT NOT NULL DEFAULT '',
+                    enabled INTEGER NOT NULL DEFAULT 1,
+                    status TEXT NOT NULL DEFAULT 'normal',
+                    status_note TEXT NOT NULL DEFAULT '',
+                    baseline_ready INTEGER NOT NULL DEFAULT 0,
+                    is_seed INTEGER NOT NULL DEFAULT 0,
+                    source TEXT NOT NULL DEFAULT 'seed_txt',
+                    product_count INTEGER NOT NULL DEFAULT 0,
+                    last_scanned_at TEXT NOT NULL DEFAULT '',
+                    last_scanned_date TEXT NOT NULL DEFAULT '',
+                    last_new_asin_at TEXT NOT NULL DEFAULT '',
+                    last_manual_open_at TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS deleted_sellers (
+                    seller_id TEXT PRIMARY KEY,
+                    deleted_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS seen_asins (
+                    asin TEXT PRIMARY KEY,
+                    first_seller_id TEXT NOT NULL,
+                    is_baseline INTEGER NOT NULL DEFAULT 1,
+                    first_seen_date TEXT NOT NULL,
+                    first_seen_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS new_arrivals (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    asin TEXT UNIQUE NOT NULL,
+                    seller_id TEXT NOT NULL,
+                    store_seq INTEGER NOT NULL DEFAULT 0,
+                    discovered_date TEXT NOT NULL,
+                    discovered_at TEXT NOT NULL,
+                    title TEXT NOT NULL DEFAULT '',
+                    image_url TEXT NOT NULL DEFAULT '',
+                    price TEXT NOT NULL DEFAULT '',
+                    product_url TEXT NOT NULL DEFAULT '',
+                    detail_status TEXT NOT NULL DEFAULT 'pending',
+                    bsr_major_rank TEXT NOT NULL DEFAULT '',
+                    bsr_minor_rank TEXT NOT NULL DEFAULT '',
+                    date_first_available TEXT NOT NULL DEFAULT '',
+                    detail_fetched_at TEXT NOT NULL DEFAULT '',
+                    analysis_status TEXT NOT NULL DEFAULT 'idle',
+                    analysis_keywords_json TEXT NOT NULL DEFAULT '[]'
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_new_arrivals_date
+                    ON new_arrivals(discovered_date DESC, id DESC);
+
+                CREATE INDEX IF NOT EXISTS idx_new_arrivals_detail_status
+                    ON new_arrivals(detail_status);
+
+                CREATE TABLE IF NOT EXISTS scan_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    scanned_at TEXT NOT NULL,
+                    seller_id TEXT NOT NULL,
+                    store_seq INTEGER NOT NULL DEFAULT 0,
+                    task_type TEXT NOT NULL DEFAULT 'auto',
+                    result_type TEXT NOT NULL DEFAULT 'success_none',
+                    new_count INTEGER NOT NULL DEFAULT 0,
+                    total_found INTEGER NOT NULL DEFAULT 0,
+                    message TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_scan_logs_time
+                    ON scan_logs(id DESC);
+
+                CREATE TABLE IF NOT EXISTS anomalies (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    seller_id TEXT NOT NULL,
+                    store_seq INTEGER NOT NULL DEFAULT 0,
+                    anomaly_type TEXT NOT NULL,
+                    detail TEXT NOT NULL,
+                    occurred_at TEXT NOT NULL,
+                    resolved INTEGER NOT NULL DEFAULT 0
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_anomalies_resolved
+                    ON anomalies(resolved, id DESC);
+
+                CREATE TABLE IF NOT EXISTS settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+                """
+            )
+
+    def _init_default_settings(self) -> None:
+        with self._connect() as conn:
+            for k, v in DEFAULT_SETTINGS.items():
+                conn.execute(
+                    "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
+                    (k, v),
+                )
+
+    # -------------------- 设置管理 --------------------
+
+    def get_settings(self) -> dict[str, str]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT key, value FROM settings").fetchall()
+            merged = dict(DEFAULT_SETTINGS)
+            for row in rows:
+                merged[row["key"]] = row["value"]
+            return merged
+
+    def update_settings(self, updates: dict[str, Any]) -> dict[str, str]:
+        with self._connect() as conn:
+            for k, v in updates.items():
+                if k in DEFAULT_SETTINGS and v is not None:
+                    conn.execute(
+                        "INSERT INTO settings (key, value) VALUES (?, ?) "
+                        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                        (k, str(v).strip()),
+                    )
+        return self.get_settings()
+
+    # -------------------- 卖家记号导入与店铺管理 --------------------
+
+    def seed_from_txt(self, seed_file: Path | None = None) -> int:
+        """从 data/seeds/seller_ids.txt 自动导入尚未入库且未被手动删除的卖家记号。"""
+        path = seed_file or SEED_SELLER_FILE
+        if not path.exists():
+            return 0
+        raw_lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+        return self.import_sellers(raw_lines, source="seed_txt", skip_deleted=True)["added"]
+
+    def import_sellers(
+        self,
+        raw_items: list[str],
+        source: str = "manual",
+        is_seed: bool = False,
+        skip_deleted: bool = False,
+    ) -> dict[str, int]:
+        now = now_local_str()
+        added = 0
+        skipped = 0
+        with self._connect() as conn:
+            deleted_set = {
+                r["seller_id"]
+                for r in conn.execute("SELECT seller_id FROM deleted_sellers").fetchall()
+            }
+            existing_set = {
+                r["seller_id"]
+                for r in conn.execute("SELECT seller_id FROM stores").fetchall()
+            }
+
+            for raw in raw_items:
+                sid = extract_seller_id(raw)
+                if not sid:
+                    continue
+                if skip_deleted and sid in deleted_set:
+                    skipped += 1
+                    continue
+                if not skip_deleted and sid in deleted_set:
+                    conn.execute("DELETE FROM deleted_sellers WHERE seller_id = ?", (sid,))
+                    deleted_set.discard(sid)
+
+                if sid in existing_set:
+                    if is_seed:
+                        conn.execute(
+                            "UPDATE stores SET is_seed = 1 WHERE seller_id = ?",
+                            (sid,),
+                        )
+                    skipped += 1
+                    continue
+
+                # 校验基础长度格式（标准美国站 Seller ID 通常为 12~14 位以 A 开头）
+                if len(sid) < 10 or not sid.startswith("A"):
+                    status = "warning"
+                    note = "卖家记号格式或长度疑似不完整，待扫描核验"
+                else:
+                    status = "normal"
+                    note = ""
+
+                cur = conn.execute(
+                    """
+                    INSERT INTO stores (
+                        seller_id, name, enabled, status, status_note,
+                        baseline_ready, is_seed, source, created_at
+                    ) VALUES (?, '', 1, ?, ?, 0, ?, ?, ?)
+                    """,
+                    (sid, status, note, 1 if is_seed else 0, source, now),
+                )
+                seq = cur.lastrowid or 0
+                default_name = f"US-Store-{seq:03d}"
+                conn.execute("UPDATE stores SET name = ? WHERE id = ?", (default_name, seq))
+                if status == "warning":
+                    conn.execute(
+                        """
+                        INSERT INTO anomalies (seller_id, store_seq, anomaly_type, detail, occurred_at, resolved)
+                        VALUES (?, ?, 'format_warning', ?, ?, 0)
+                        """,
+                        (sid, seq, note, now),
+                    )
+                existing_set.add(sid)
+                added += 1
+
+        return {"added": added, "skipped": skipped}
+
+    def list_stores(self, only_seeds: bool = False) -> list[dict[str, Any]]:
+        settings = self.get_settings()
+        stale_days = int(settings.get("stale_days_threshold", "8") or 8)
+        cutoff_dt = datetime.now() - timedelta(days=stale_days)
+
+        sql = "SELECT * FROM stores"
+        if only_seeds:
+            sql += " WHERE is_seed = 1"
+        sql += " ORDER BY id ASC"
+
+        with self._connect() as conn:
+            rows = conn.execute(sql).fetchall()
+
+        result: list[dict[str, Any]] = []
+        for r in rows:
+            item = dict(r)
+            # 计算是否超过 8 天无新 ASIN（针对已建基准的店铺）
+            is_stale = False
+            ref_time = item["last_new_asin_at"] or (
+                item["created_at"] if item["baseline_ready"] else ""
+            )
+            if item["baseline_ready"] and ref_time:
+                try:
+                    dt = datetime.strptime(ref_time[:19], "%Y-%m-%d %H:%M:%S")
+                    is_stale = dt < cutoff_dt
+                except ValueError:
+                    is_stale = False
+            item["is_stale_8d"] = is_stale
+            item["store_url"] = f"https://www.amazon.com/s?me={item['seller_id']}&s=date-desc-rank"
+            result.append(item)
+        return result
+
+    def get_store_by_id(self, store_id: int) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM stores WHERE id = ?", (store_id,)).fetchone()
+            return dict(row) if row else None
+
+    def get_stores_for_scan(
+        self,
+        start_id: int | None = None,
+        end_id: int | None = None,
+        skip_scanned_today: bool = False,
+    ) -> list[dict[str, Any]]:
+        clauses = ["enabled = 1"]
+        params: list[Any] = []
+        if start_id is not None:
+            clauses.append("id >= ?")
+            params.append(start_id)
+        if end_id is not None:
+            clauses.append("id <= ?")
+            params.append(end_id)
+        if skip_scanned_today:
+            clauses.append("last_scanned_date != ?")
+            params.append(today_local_str())
+
+        where_sql = " AND ".join(clauses)
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM stores WHERE {where_sql} ORDER BY id ASC",
+                params,
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def toggle_store(self, store_id: int, enabled: bool) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE stores SET enabled = ? WHERE id = ?",
+                (1 if enabled else 0, store_id),
+            )
+            return cur.rowcount > 0
+
+    def delete_store(self, store_id: int) -> bool:
+        now = now_local_str()
+        with self._connect() as conn:
+            row = conn.execute("SELECT seller_id FROM stores WHERE id = ?", (store_id,)).fetchone()
+            if not row:
+                return False
+            sid = row["seller_id"]
+            conn.execute(
+                "INSERT OR REPLACE INTO deleted_sellers (seller_id, deleted_at) VALUES (?, ?)",
+                (sid, now),
+            )
+            conn.execute("DELETE FROM stores WHERE id = ?", (store_id,))
+            return True
+
+    def mark_manual_open(self, store_id: int) -> str:
+        now = now_local_str()
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE stores SET last_manual_open_at = ? WHERE id = ?",
+                (now, store_id),
+            )
+        return now
+
+    # -------------------- 第一层：扫描结果与新品差分写入 --------------------
+
+    def record_store_scan_success(
+        self,
+        store_id: int,
+        seller_id: str,
+        products: list[dict[str, str]],
+        task_type: str = "auto",
+        detected_store_name: str = "",
+    ) -> dict[str, Any]:
+        """对比 seen_asins 处理基准入库或今日新品差集入库。"""
+        now = now_local_str()
+        today = today_local_str()
+
+        with self._connect() as conn:
+            store_row = conn.execute(
+                "SELECT id, baseline_ready, name FROM stores WHERE id = ?",
+                (store_id,),
+            ).fetchone()
+            if not store_row:
+                return {"result_type": "failed", "new_count": 0}
+
+            baseline_ready = bool(store_row["baseline_ready"])
+            new_name = store_row["name"]
+            if detected_store_name and (not new_name or new_name.startswith("US-Store-")):
+                new_name = detected_store_name[:60]
+
+            valid_products = [p for p in products if p.get("asin")]
+            asins = [p["asin"] for p in valid_products]
+
+            if not baseline_ready:
+                # 首次扫描：只建立基准底库，不产生今日新品
+                for p in valid_products:
+                    conn.execute(
+                        """
+                        INSERT OR IGNORE INTO seen_asins
+                            (asin, first_seller_id, is_baseline, first_seen_date, first_seen_at)
+                        VALUES (?, ?, 1, ?, ?)
+                        """,
+                        (p["asin"], seller_id, today, now),
+                    )
+                conn.execute(
+                    """
+                    UPDATE stores
+                    SET name = ?, status = 'normal', status_note = '',
+                        baseline_ready = 1, product_count = ?,
+                        last_scanned_at = ?, last_scanned_date = ?
+                    WHERE id = ?
+                    """,
+                    (new_name, len(valid_products), now, today, store_id),
+                )
+                msg = f"首次建库完成，收录 {len(valid_products)} 个存量基准 ASIN（不计入今日新品）"
+                conn.execute(
+                    """
+                    INSERT INTO scan_logs
+                        (scanned_at, seller_id, store_seq, task_type, result_type, new_count, total_found, message)
+                    VALUES (?, ?, ?, ?, 'baseline', 0, ?, ?)
+                    """,
+                    (now, seller_id, store_id, task_type, len(valid_products), msg),
+                )
+                return {
+                    "result_type": "baseline",
+                    "new_count": 0,
+                    "total_found": len(valid_products),
+                    "new_asins": [],
+                }
+
+            # 已建立基准：与全局 seen_asins 做差集筛出真正新品
+            existing_asins: set[str] = set()
+            if asins:
+                placeholders = ",".join("?" for _ in asins)
+                rows = conn.execute(
+                    f"SELECT asin FROM seen_asins WHERE asin IN ({placeholders})",
+                    asins,
+                ).fetchall()
+                existing_asins = {r["asin"] for r in rows}
+
+            fresh_items = [p for p in valid_products if p["asin"] not in existing_asins]
+            for p in fresh_items:
+                asin = p["asin"]
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO seen_asins
+                        (asin, first_seller_id, is_baseline, first_seen_date, first_seen_at)
+                    VALUES (?, ?, 0, ?, ?)
+                    """,
+                    (asin, seller_id, today, now),
+                )
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO new_arrivals (
+                        asin, seller_id, store_seq, discovered_date, discovered_at,
+                        title, image_url, price, product_url, detail_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+                    """,
+                    (
+                        asin,
+                        seller_id,
+                        store_id,
+                        today,
+                        now,
+                        p.get("title", ""),
+                        p.get("image_url", ""),
+                        p.get("price", ""),
+                        f"https://www.amazon.com/dp/{asin}",
+                    ),
+                )
+
+            if fresh_items:
+                conn.execute(
+                    """
+                    UPDATE stores
+                    SET name = ?, status = 'normal', status_note = '',
+                        product_count = ?, last_scanned_at = ?, last_scanned_date = ?,
+                        last_new_asin_at = ?
+                    WHERE id = ?
+                    """,
+                    (new_name, len(valid_products), now, today, now, store_id),
+                )
+                result_type = "success_new"
+                msg = f"发现 {len(fresh_items)} 款新增 ASIN，已加入详情补全队列"
+            else:
+                conn.execute(
+                    """
+                    UPDATE stores
+                    SET name = ?, status = 'normal', status_note = '',
+                        product_count = ?, last_scanned_at = ?, last_scanned_date = ?
+                    WHERE id = ?
+                    """,
+                    (new_name, len(valid_products), now, today, store_id),
+                )
+                result_type = "success_none"
+                msg = f"前 {len(valid_products)} 个 ASIN 均在基准库内，无新增"
+
+            conn.execute(
+                """
+                INSERT INTO scan_logs
+                    (scanned_at, seller_id, store_seq, task_type, result_type, new_count, total_found, message)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    now,
+                    seller_id,
+                    store_id,
+                    task_type,
+                    result_type,
+                    len(fresh_items),
+                    len(valid_products),
+                    msg,
+                ),
+            )
+            return {
+                "result_type": result_type,
+                "new_count": len(fresh_items),
+                "total_found": len(valid_products),
+                "new_asins": [p["asin"] for p in fresh_items],
+            }
+
+    def record_store_scan_failure(
+        self,
+        store_id: int,
+        seller_id: str,
+        anomaly_type: str,
+        error_detail: str,
+        task_type: str = "auto",
+        disable_store: bool = False,
+    ) -> None:
+        now = now_local_str()
+        status_val = "invalid" if disable_store else "warning"
+        with self._connect() as conn:
+            if disable_store:
+                conn.execute(
+                    """
+                    UPDATE stores
+                    SET status = ?, status_note = ?, enabled = 0, last_scanned_at = ?
+                    WHERE id = ?
+                    """,
+                    (status_val, error_detail[:200], now, store_id),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE stores
+                    SET status = ?, status_note = ?, last_scanned_at = ?
+                    WHERE id = ?
+                    """,
+                    (status_val, error_detail[:200], now, store_id),
+                )
+
+            conn.execute(
+                """
+                INSERT INTO scan_logs
+                    (scanned_at, seller_id, store_seq, task_type, result_type, new_count, total_found, message)
+                VALUES (?, ?, ?, ?, 'failed', 0, 0, ?)
+                """,
+                (now, seller_id, store_id, task_type, error_detail[:250]),
+            )
+            conn.execute(
+                """
+                INSERT INTO anomalies (seller_id, store_seq, anomaly_type, detail, occurred_at, resolved)
+                VALUES (?, ?, ?, ?, ?, 0)
+                """,
+                (seller_id, store_id, anomaly_type, error_detail[:250], now),
+            )
+
+    # -------------------- 第二层：新品详情排名与上架时间补全 --------------------
+
+    def get_pending_detail_arrivals(self, limit: int = 150) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM new_arrivals
+                WHERE detail_status = 'pending'
+                ORDER BY id ASC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def update_arrival_detail(
+        self,
+        asin: str,
+        bsr_major_rank: str = "",
+        bsr_minor_rank: str = "",
+        date_first_available: str = "",
+        price: str = "",
+        image_url: str = "",
+        success: bool = True,
+    ) -> None:
+        now = now_local_str()
+        status = "done" if success else "failed"
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT price, image_url FROM new_arrivals WHERE asin = ?",
+                (asin,),
+            ).fetchone()
+            if not row:
+                return
+            final_price = price or row["price"]
+            final_img = image_url or row["image_url"]
+            conn.execute(
+                """
+                UPDATE new_arrivals
+                SET detail_status = ?,
+                    bsr_major_rank = ?,
+                    bsr_minor_rank = ?,
+                    date_first_available = ?,
+                    price = ?,
+                    image_url = ?,
+                    detail_fetched_at = ?
+                WHERE asin = ?
+                """,
+                (
+                    status,
+                    bsr_major_rank,
+                    bsr_minor_rank,
+                    date_first_available,
+                    final_price,
+                    final_img,
+                    now,
+                    asin,
+                ),
+            )
+
+    # -------------------- 看板统计与查询 --------------------
+
+    def get_dashboard_overview(self) -> dict[str, Any]:
+        today = today_local_str()
+        seven_days_ago = (datetime.now() - timedelta(days=6)).strftime("%Y-%m-%d")
+
+        with self._connect() as conn:
+            today_row = conn.execute(
+                """
+                SELECT COUNT(*) AS cnt, COUNT(DISTINCT seller_id) AS store_cnt
+                FROM new_arrivals
+                WHERE discovered_date = ?
+                """,
+                (today,),
+            ).fetchone()
+
+            store_stats = conn.execute(
+                """
+                SELECT
+                    COUNT(*) AS total_stores,
+                    SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END) AS enabled_stores,
+                    SUM(CASE WHEN status != 'normal' THEN 1 ELSE 0 END) AS abnormal_stores,
+                    SUM(CASE WHEN baseline_ready = 1 THEN 1 ELSE 0 END) AS baseline_stores,
+                    SUM(CASE WHEN is_seed = 1 THEN 1 ELSE 0 END) AS seed_stores
+                FROM stores
+                """
+            ).fetchone()
+
+            seven_day_total = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM new_arrivals WHERE discovered_date >= ?",
+                (seven_days_ago,),
+            ).fetchone()["cnt"]
+
+            pending_details = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM new_arrivals WHERE detail_status = 'pending'"
+            ).fetchone()["cnt"]
+
+            last_scan = conn.execute(
+                "SELECT scanned_at FROM scan_logs ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+
+            unresolved_anomalies = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM anomalies WHERE resolved = 0"
+            ).fetchone()["cnt"]
+
+            # 组装近 7 天日期条统计
+            day_counts_rows = conn.execute(
+                """
+                SELECT discovered_date, COUNT(*) AS cnt
+                FROM new_arrivals
+                WHERE discovered_date >= ?
+                GROUP BY discovered_date
+                """,
+                (seven_days_ago,),
+            ).fetchall()
+            day_map = {r["discovered_date"]: r["cnt"] for r in day_counts_rows}
+
+        labels = ["今天", "昨天", "前天", "3天前", "4天前", "5天前", "6天前"]
+        date_strip: list[dict[str, Any]] = []
+        for idx in range(7):
+            d_obj = datetime.now() - timedelta(days=idx)
+            d_str = d_obj.strftime("%Y-%m-%d")
+            date_strip.append(
+                {
+                    "date": d_str,
+                    "short_date": d_obj.strftime("%m/%d"),
+                    "label": labels[idx],
+                    "count": day_map.get(d_str, 0),
+                }
+            )
+
+        return {
+            "today_date": today,
+            "today_new_count": today_row["cnt"] or 0,
+            "today_source_stores": today_row["store_cnt"] or 0,
+            "total_stores": store_stats["total_stores"] or 0,
+            "enabled_stores": store_stats["enabled_stores"] or 0,
+            "baseline_stores": store_stats["baseline_stores"] or 0,
+            "seed_stores": store_stats["seed_stores"] or 0,
+            "abnormal_stores": store_stats["abnormal_stores"] or 0,
+            "unresolved_anomalies": unresolved_anomalies or 0,
+            "seven_day_new_count": seven_day_total or 0,
+            "pending_detail_count": pending_details or 0,
+            "last_scan_at": last_scan["scanned_at"] if last_scan else "",
+            "date_strip": date_strip,
+        }
+
+    def query_new_arrivals(
+        self,
+        target_date: str | None = None,
+        seller_id: str = "",
+        keyword: str = "",
+        page: int = 1,
+        page_size: int = 30,
+    ) -> dict[str, Any]:
+        date_val = target_date or today_local_str()
+        clauses = ["discovered_date = ?"]
+        params: list[Any] = [date_val]
+
+        if seller_id:
+            clauses.append("seller_id = ?")
+            params.append(seller_id)
+        if keyword:
+            kw_like = f"%{keyword.strip()}%"
+            clauses.append("(title LIKE ? OR asin LIKE ? OR seller_id LIKE ?)")
+            params.extend([kw_like, kw_like, kw_like])
+
+        where_sql = " AND ".join(clauses)
+        offset = max(0, (page - 1) * page_size)
+
+        with self._connect() as conn:
+            total = conn.execute(
+                f"SELECT COUNT(*) AS cnt FROM new_arrivals WHERE {where_sql}",
+                params,
+            ).fetchone()["cnt"]
+
+            rows = conn.execute(
+                f"""
+                SELECT * FROM new_arrivals
+                WHERE {where_sql}
+                ORDER BY id DESC
+                LIMIT ? OFFSET ?
+                """,
+                [*params, page_size, offset],
+            ).fetchall()
+
+        items = []
+        for r in rows:
+            d = dict(r)
+            try:
+                d["analysis_keywords"] = json.loads(d.get("analysis_keywords_json") or "[]")
+            except json.JSONDecodeError:
+                d["analysis_keywords"] = []
+            items.append(d)
+
+        return {
+            "date": date_val,
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "items": items,
+        }
+
+    def list_scan_logs(self, limit: int = 100) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM scan_logs ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def list_anomalies(self, include_resolved: bool = False) -> list[dict[str, Any]]:
+        sql = "SELECT * FROM anomalies"
+        if not include_resolved:
+            sql += " WHERE resolved = 0"
+        sql += " ORDER BY id DESC LIMIT 100"
+        with self._connect() as conn:
+            rows = conn.execute(sql).fetchall()
+            return [dict(r) for r in rows]
+
+    def resolve_anomaly(self, anomaly_id: int) -> bool:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT seller_id, store_seq FROM anomalies WHERE id = ?",
+                (anomaly_id,),
+            ).fetchone()
+            if not row:
+                return False
+            conn.execute("UPDATE anomalies SET resolved = 1 WHERE id = ?", (anomaly_id,))
+            conn.execute(
+                "UPDATE stores SET status = 'normal', status_note = '' WHERE id = ? AND status = 'warning'",
+                (row["store_seq"],),
+            )
+            return True

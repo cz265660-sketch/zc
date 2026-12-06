@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMZ Watch · 选品监控系统</title>
+  <style>
+    :root {
+      --sidebar-bg: #0E332C;
+      --sidebar-hover: #16463D;
+      --brand: #125B4C;
+      --brand-dark: #0B4136;
+      --brand-soft: #E6F4F0;
+      --canvas: #F5F7F6;
+      --card: #FFFFFF;
+      --border: #E2E8E5;
+      --border-strong: #CBD5D0;
+      --text-main: #182622;
+      --text-sub: #556660;
+      --text-muted: #879690;
+      --ok-bg: #E7F6EF;
+      --ok-text: #0F7652;
+      --ok-border: #BCE6D3;
+      --warn-bg: #FFF9EB;
+      --warn-soft: #FEF3C7;
+      --warn-text: #B45309;
+      --warn-border: #F5D08A;
+      --err-bg: #FEF2F2;
+      --err-text: #C81E1E;
+      --err-border: #FECACA;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+      --shadow-sm: 0 1px 3px rgba(14, 51, 44, 0.05), 0 1px 2px rgba(14, 51, 44, 0.03);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: var(--canvas);
+      color: var(--text-main);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell { display: flex; min-height: 100vh; }
+
+    /* ================= 左侧导航栏 ================= */
+    .sidebar {
+      width: 236px;
+      flex-shrink: 0;
+      background-color: var(--sidebar-bg);
+      color: #ECF5F2;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 18px 14px;
+      user-select: none;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 4px 8px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--brand-soft);
+      color: var(--sidebar-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title { font-size: 16px; font-weight: 700; color: #FFFFFF; line-height: 1.2; }
+    .brand-sub { font-size: 11px; color: rgba(214, 240, 233, 0.68); margin-top: 2px; }
+
+    .nav-group-label {
+      font-size: 11px;
+      color: rgba(214, 240, 233, 0.48);
+      padding: 16px 10px 8px;
+      letter-spacing: 0.6px;
+    }
+
+    .nav-list { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      color: rgba(236, 245, 242, 0.82);
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+
+    .nav-item:hover { background-color: var(--sidebar-hover); color: #FFFFFF; }
+    .nav-item.active { background-color: var(--brand-soft); color: var(--sidebar-bg); font-weight: 600; }
+    .nav-item-left { display: flex; align-items: center; gap: 9px; }
+
+    .nav-badge {
+      font-size: 11px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #E2F2EE;
+      font-weight: 600;
+    }
+
+    .nav-item.active .nav-badge { background: rgba(14, 51, 44, 0.12); color: var(--sidebar-bg); }
+
+    .sidebar-footer { display: flex; flex-direction: column; gap: 10px; }
+
+    .side-status-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+    }
+
+    .side-status-label { font-size: 11px; color: rgba(214, 240, 233, 0.62); margin-bottom: 5px; }
+    .side-status-row { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: #FFFFFF; }
+
+    .dot-green {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #34D399; box-shadow: 0 0 6px rgba(52, 211, 153, 0.75);
+      display: inline-block; flex-shrink: 0;
+    }
+
+    .side-status-warn { font-size: 11px; color: #FCD34D; margin-top: 3px; padding-left: 14px; }
+    .side-schedule-text { font-size: 11px; color: rgba(214, 240, 233, 0.72); line-height: 1.45; }
+
+    /* ================= 主区域 ================= */
+    .main-area { flex: 1; min-width: 0; padding: 20px 26px 40px; }
+    .container { max-width: 1280px; margin: 0 auto; }
+    .view-panel { display: none; }
+    .view-panel.active { display: block; }
+
+    /* 实时任务运行横幅 */
+    .live-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: linear-gradient(90deg, #0E332C 0%, #155244 100%);
+      color: #FFFFFF;
+      padding: 11px 18px;
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .live-banner.show { display: flex; }
+
+    .pulse-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: #34D399;
+      animation: pulse 1.2s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.55; }
+    }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 14px 20px;
+      box-shadow: var(--shadow-sm); margin-bottom: 16px;
+    }
+
+    .topbar-date { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+    .topbar-title { font-size: 18px; font-weight: 700; color: var(--text-main); }
+    .topbar-right { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .scan-meta { font-size: 12px; color: var(--text-sub); }
+
+    /* 按钮与徽章 */
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+    }
+    .pill-ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+    .pill-muted { background: #F1F5F4; color: var(--text-sub); border: 1px solid var(--border); }
+    .pill-warn { background: var(--warn-soft); color: var(--warn-text); border: 1px solid var(--warn-border); }
+    .pill-err { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--err-border); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 14px; border-radius: var(--radius-sm);
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      border: 1px solid transparent; transition: all 0.15s ease;
+      font-family: inherit;
+    }
+    .btn:disabled { opacity: 0.52; cursor: not-allowed; }
+    .btn-primary { background: var(--brand); color: #FFFFFF; border-color: var(--brand); }
+    .btn-primary:hover:not(:disabled) { background: var(--brand-dark); }
+    .btn-outline { background: #FFFFFF; color: var(--text-main); border-color: var(--border-strong); }
+    .btn-outline:hover:not(:disabled) { background: #F4F8F6; }
+    .btn-danger { background: var(--err-bg); color: var(--err-text); border-color: var(--err-border); }
+    .btn-danger:hover:not(:disabled) { background: #FEE2E2; }
+    .btn-sm { padding: 4px 10px; font-size: 11.5px; border-radius: 6px; }
+
+    input[type="text"], input[type="number"], select, textarea {
+      font-family: inherit; font-size: 12.5px; color: var(--text-main);
+      background: #FFFFFF; border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm); padding: 7px 11px; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--brand); }
+
+    /* KPI 卡片 */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
+    .kpi-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 16px 18px; box-shadow: var(--shadow-sm);
+    }
+    .kpi-card.highlight {
+      background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 100%);
+      border-color: var(--brand-dark); color: #FFFFFF;
+    }
+    .kpi-label { font-size: 12px; color: var(--text-sub); font-weight: 500; }
+    .kpi-card.highlight .kpi-label { color: rgba(230, 244, 240, 0.86); }
+    .kpi-value { font-size: 28px; font-weight: 700; margin: 6px 0 4px; line-height: 1.15; }
+    .kpi-foot { font-size: 11.5px; color: var(--text-muted); }
+    .kpi-card.highlight .kpi-foot { color: rgba(230, 244, 240, 0.82); }
+    .kpi-foot.warn { color: var(--warn-text); font-weight: 600; }
+
+    /* 7天切换条 */
+    .date-strip {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 6px; box-shadow: var(--shadow-sm); margin-bottom: 16px;
+    }
+    .date-cell { padding: 8px 11px; border-radius: 9px; cursor: pointer; transition: background 0.15s; }
+    .date-cell:hover { background: #F2F6F4; }
+    .date-cell.selected { background: var(--brand); color: #FFFFFF; }
+    .date-cell-title { font-size: 12px; font-weight: 600; }
+    .date-cell-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .date-cell.selected .date-cell-sub { color: rgba(230, 244, 240, 0.88); }
+
+    .list-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 14px;
+    }
+    .section-heading { font-size: 15px; font-weight: 700; }
+    .page-info { font-size: 12px; color: var(--text-muted); margin-left: 8px; }
+
+    /* 商品卡片网格 */
+    .product-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .product-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); overflow: hidden;
+      box-shadow: var(--shadow-sm); display: flex; flex-direction: column;
+    }
+    .product-thumb {
+      height: 185px; background: #FFFFFF; position: relative;
+      display: flex; align-items: center; justify-content: center;
+      border-bottom: 1px solid var(--border); padding: 12px;
+    }
+    .product-thumb img { max-height: 160px; max-width: 100%; object-fit: contain; }
+    .badge-new {
+      position: absolute; top: 10px; left: 10px;
+      background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border);
+      font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    }
+    .product-body { padding: 13px 15px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .product-meta-top { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--text-muted); }
+    .seller-tag {
+      font-family: Consolas, Monaco, monospace; color: var(--brand); font-weight: 600;
+      background: var(--brand-soft); padding: 1px 7px; border-radius: 5px;
+    }
+    .product-title {
+      font-size: 13px; font-weight: 600; color: var(--text-main); text-decoration: none;
+      line-height: 1.42; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden; min-height: 37px;
+    }
+    .product-title:hover { color: var(--brand); text-decoration: underline; }
+    .product-asin-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-top: 6px; border-top: 1px dashed var(--border); font-size: 12px;
+    }
+    .mono { font-family: Consolas, Monaco, "Courier New", monospace; }
+    .price-tag { font-weight: 700; font-size: 13.5px; color: var(--text-main); }
+
+    /* 第二层排名与上架时间展示块 */
+    .rank-panel {
+      background: #F4F8F6; border: 1px solid #DDE7E3; border-radius: 7px;
+      padding: 7px 9px; font-size: 11.5px; display: flex; flex-direction: column; gap: 3px;
+    }
+    .rank-line { color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rank-line strong { color: var(--brand-dark); }
+
+    /* 第三层预留反查分析区 */
+    .reverse-zone {
+      background: #F8FAF9; border-top: 1px solid var(--border);
+      padding: 9px 14px; display: flex; align-items: center; gap: 8px;
+    }
+    .keyword-box {
+      flex: 1; min-height: 28px; background: #EEF2F0; border: 1px solid #DCE4E0;
+      border-radius: 6px; padding: 4px 8px; font-size: 11px; color: var(--text-muted);
+      display: flex; align-items: center;
+    }
+
+    .empty-state {
+      background: var(--card); border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-lg); padding: 44px 24px; text-align: center; color: var(--text-sub);
+    }
+
+    /* 种子店网格 */
+    .seed-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
+    .seed-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 16px 18px; box-shadow: var(--shadow-sm);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .seed-card.stale { background: var(--warn-bg); border-color: var(--warn-border); }
+
+    /* 二级子标签与表格 */
+    .subtab-bar {
+      display: inline-flex; gap: 4px; background: var(--card); border: 1px solid var(--border);
+      padding: 4px; border-radius: var(--radius-md); margin-bottom: 14px;
+    }
+    .subtab-item { padding: 7px 15px; border-radius: 7px; font-size: 12.5px; font-weight: 500; color: var(--text-sub); cursor: pointer; }
+    .subtab-item.active { background: var(--brand); color: #FFFFFF; font-weight: 600; }
+    .subview { display: none; }
+    .subview.active { display: block; }
+
+    .control-strip {
+      background: #EDF4F1; border: 1px solid #CFE0DA; border-radius: var(--radius-lg);
+      padding: 13px 18px; display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 14px;
+    }
+
+    .table-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 780px; }
+    thead tr { background: #F8FAF9; border-bottom: 1px solid var(--border); }
+    th { text-align: left; padding: 11px 16px; font-size: 11.5px; font-weight: 600; color: var(--text-sub); }
+    td { padding: 10px 16px; border-bottom: 1px solid #EEF2F0; font-size: 12.5px; vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr.warn-row { background: #FFFDF5; }
+
+    .store-index {
+      font-family: Consolas, Monaco, monospace; font-weight: 700; color: var(--brand);
+      background: var(--brand-soft); padding: 2px 7px; border-radius: 5px; font-size: 11.5px;
+    }
+
+    /* 开关控件 */
+    .switch-btn {
+      width: 36px; height: 20px; border-radius: 999px; background: var(--brand);
+      position: relative; display: inline-block; cursor: pointer; border: none; vertical-align: middle;
+    }
+    .switch-btn::after {
+      content: ""; width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF;
+      position: absolute; top: 3px; right: 3px; transition: all 0.15s;
+    }
+    .switch-btn.off { background: #CBD5D0; }
+    .switch-btn.off::after { right: auto; left: 3px; }
+
+    .panel-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 18px 20px; box-shadow: var(--shadow-sm); margin-bottom: 16px;
+    }
+    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 18px; }
+    .form-field { display: flex; flex-direction: column; gap: 6px; }
+    .form-field.full { grid-column: 1 / -1; }
+    .form-label { font-size: 12px; font-weight: 600; color: var(--text-sub); }
+
+    /* 弹窗 Modal */
+    .modal-mask {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+      display: none; align-items: center; justify-content: center; z-index: 100;
+    }
+    .modal-mask.show { display: flex; }
+    .modal-box {
+      background: #FFFFFF; border-radius: var(--radius-lg); width: 480px; max-width: 92vw;
+      padding: 20px 22px; box-shadow: 0 12px 32px rgba(0,0,0,0.16);
+    }
+
+    /* 顶部轻提示 */
+    .toast {
+      position: fixed; bottom: 22px; right: 22px; background: #182622; color: #FFFFFF;
+      padding: 10px 16px; border-radius: 10px; font-size: 12.5px; z-index: 200;
+      opacity: 0; transform: translateY(8px); pointer-events: none; transition: all 0.2s;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 1080px) {
+      .kpi-grid, .product-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <!-- 批量导入 / 添加店铺弹窗 -->
+  <div id="import-modal" class="modal-mask">
+    <div class="modal-box">
+      <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 6px;">添加 / 批量导入卖家记号</h3>
+      <p style="font-size: 12px; color: var(--text-sub); margin-bottom: 12px;">
+        每行粘贴一个美国站 Seller ID（如 <span class="mono">A23HCQOZTO6SRY</span>）或亚马逊店铺链接：
+      </p>
+      <textarea id="import-textarea" rows="7" style="width: 100%; margin-bottom: 14px;" placeholder="A23HCQOZTO6SRY&#10;A1XG5R9IHBZ60F"></textarea>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <button class="btn btn-outline btn-sm" onclick="reloadSeedTxt()">重新同步 seller_ids.txt</button>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-outline" onclick="closeImportModal()">取消</button>
+          <button class="btn btn-primary" onclick="submitImportStores(false)">确认导入</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- ==================== 左侧导航栏 ==================== -->
+    <aside class="sidebar">
+      <div>
+        <div class="brand-box">
+          <div class="brand-logo">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">AMZ Watch</div>
+            <div class="brand-sub">店铺上新监控</div>
+          </div>
+        </div>
+
+        <div class="nav-group-label">监控工作台</div>
+        <ul class="nav-list">
+          <li class="nav-item active" data-target="view-arrivals" onclick="switchMainView('view-arrivals')">
+            <span class="nav-item-left"><span>今日新品</span></span>
+            <span id="nav-badge-today" class="nav-badge">0</span>
+          </li>
+          <li class="nav-item" data-target="view-fission" onclick="switchMainView('view-fission')">
+            <span class="nav-item-left"><span>手动裂变</span></span>
+            <span id="nav-badge-seed" class="nav-badge">0</span>
+          </li>
+          <li class="nav-item" data-target="view-stores" onclick="switchMainView('view-stores')">
+            <span class="nav-item-left"><span>店铺管理</span></span>
+            <span id="nav-badge-stores" class="nav-badge">0</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="side-status-card">
+          <div class="side-status-label">监控状态</div>
+          <div class="side-status-row">
+            <span class="dot-green"></span>
+            <span id="side-enabled-text">0 个店铺运行中</span>
+          </div>
+          <div id="side-warn-text" class="side-status-warn">0 个需要关注</div>
+        </div>
+        <div class="side-status-card">
+          <div class="side-status-label">自动采集时段</div>
+          <div id="side-window-text" class="side-schedule-text">每日 09:00–15:00 自动采集</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== 右侧主工作区 ==================== -->
+    <main class="main-area">
+      <div class="container">
+
+        <!-- 实时扫描进度横幅 -->
+        <div id="live-banner" class="live-banner">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span class="pulse-dot"></span>
+            <span id="live-banner-msg" style="font-weight: 600;">正在执行采集任务...</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span id="live-banner-progress" class="mono" style="font-size: 12px; opacity: 0.9;"></span>
+            <button class="btn btn-danger btn-sm" onclick="stopScan()">停止扫描</button>
+          </div>
+        </div>
+
+        <!-- ==================== 模块 1：今日新品 ==================== -->
+        <section id="view-arrivals" class="view-panel active">
+          <div class="topbar">
+            <div>
+              <div id="header-date-label" class="topbar-date"></div>
+              <h1 class="topbar-title">今日新品</h1>
+            </div>
+            <div class="topbar-right">
+              <span class="scan-meta">最近扫描：<strong id="last-scan-text">暂无记录</strong></span>
+              <span id="auto-status-pill" class="pill pill-ok">● 自动巡检已开启</span>
+              <button id="btn-detail-enrich" class="btn btn-outline" style="display:none;" onclick="startScan('details_only')">补抓排名详情</button>
+              <button id="btn-manual-scan" class="btn btn-primary" onclick="startScan('unscanned_today')">手动触发扫描</button>
+            </div>
+          </div>
+
+          <!-- 4 KPI -->
+          <div class="kpi-grid">
+            <div class="kpi-card highlight">
+              <div class="kpi-label">今天新增商品</div>
+              <div id="kpi-today-new" class="kpi-value">0</div>
+              <div id="kpi-today-stores" class="kpi-foot">来自 0 个监控店铺</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">监控店铺数</div>
+              <div id="kpi-total-stores" class="kpi-value">0</div>
+              <div id="kpi-baseline-info" class="kpi-foot">0 个已开启 · 0 个已建基准库</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">近七天新增</div>
+              <div id="kpi-7d-new" class="kpi-value">0</div>
+              <div class="kpi-foot">按自然日归档真实增量新品</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">异常店铺</div>
+              <div id="kpi-abnormal" class="kpi-value">0</div>
+              <div id="kpi-abnormal-foot" class="kpi-foot warn">点击店铺管理核查</div>
+            </div>
+          </div>
+
+          <!-- 7 天日期条 -->
+          <div id="date-strip" class="date-strip"></div>
+
+          <!-- 列表工具栏 -->
+          <div class="list-toolbar">
+            <div>
+              <span id="arrivals-heading" class="section-heading">新增商品列表</span>
+              <span id="arrivals-page-info" class="page-info">共 0 件</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <input id="search-input" type="text" placeholder="搜索标题、ASIN 或店铺" style="width: 220px;" oninput="debounceLoadArrivals()" />
+              <select id="store-filter" onchange="loadArrivals(1)" style="width: 180px;">
+                <option value="">全部监控店铺</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 商品网格 -->
+          <div id="arrivals-container"></div>
+        </section>
+
+        <!-- ==================== 模块 2：手动裂变（一期保留种子池管理，裂变算法暂不启用） ==================== -->
+        <section id="view-fission" class="view-panel">
+          <div class="topbar">
+            <div>
+              <div class="topbar-date">种子店铺维护（裂变算法将于二期接入）</div>
+              <h1 class="topbar-title">手动裂变 / 种子店铺池</h1>
+            </div>
+            <div class="topbar-right">
+              <button class="btn btn-primary" disabled title="第一版暂不启用裂变算法">启动裂变（二期接入）</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div style="display: flex; gap: 10px;">
+              <input id="seed-input" type="text" style="flex: 1;" placeholder="输入美国站店铺链接或 Seller ID 添加到种子池" />
+              <button class="btn btn-outline" onclick="addSeedStore()">添加种子店</button>
+            </div>
+            <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 8px;">
+              已建基准且超过 8 天无新 ASIN 的种子店卡片会自动标黄提醒。
+            </div>
+          </div>
+
+          <div id="seed-grid" class="seed-grid"></div>
+        </section>
+
+        <!-- ==================== 模块 3：店铺管理 ==================== -->
+        <section id="view-stores" class="view-panel">
+          <div class="topbar">
+            <div>
+              <div class="topbar-date">单窗口顺序采集与卖家记号库</div>
+              <h1 class="topbar-title">店铺管理</h1>
+            </div>
+            <div class="topbar-right">
+              <button class="btn btn-outline" onclick="openImportModal()">批量导入 / 添加店铺</button>
+            </div>
+          </div>
+
+          <div class="subtab-bar">
+            <div class="subtab-item active" data-sub="sub-monitor" onclick="switchStoreTab('sub-monitor')">监控列表</div>
+            <div class="subtab-item" data-sub="sub-logs" onclick="switchStoreTab('sub-logs')">扫描记录</div>
+            <div class="subtab-item" data-sub="sub-settings" onclick="switchStoreTab('sub-settings')">异常与基础设置</div>
+          </div>
+
+          <!-- 子标签 1：监控列表 -->
+          <div id="sub-monitor" class="subview active">
+            <div class="control-strip">
+              <div>
+                <div style="font-weight: 700; color: var(--brand-dark);">单窗口极简采集控制面板</div>
+                <div style="font-size: 12px; color: var(--text-sub); margin-top: 2px;">
+                  店铺首次扫描仅建立 20 条 ASIN 历史基准底库（不产新品）；第二次扫描起自动提取新增 ASIN 并补抓排名与上架日期。
+                </div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span style="font-size: 12px; color: var(--text-sub);">编号范围</span>
+                <input id="range-start" type="number" value="1" min="1" style="width: 68px; text-align: center;" />
+                <span>至</span>
+                <input id="range-end" type="number" value="200" min="1" style="width: 68px; text-align: center;" />
+                <button class="btn btn-primary" onclick="startRangeScan()">扫描此范围</button>
+                <button class="btn btn-outline" onclick="openNextStore()">打开下一家</button>
+              </div>
+            </div>
+
+            <div class="table-card">
+              <table>
+                <thead>
+                  <tr>
+                    <th>编号 / 店铺名称与 Seller ID</th>
+                    <th>状态 / 基准</th>
+                    <th>最近扫描时间</th>
+                    <th>存量样本</th>
+                    <th style="text-align: right;">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="stores-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 子标签 2：扫描记录 -->
+          <div id="sub-logs" class="subview">
+            <div class="table-card">
+              <table>
+                <thead>
+                  <tr>
+                    <th>扫描时间</th>
+                    <th>店铺 Seller ID</th>
+                    <th>任务类型</th>
+                    <th>扫描结果</th>
+                    <th>新增数量</th>
+                    <th>详情说明</th>
+                  </tr>
+                </thead>
+                <tbody id="logs-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 子标签 3：异常与基础设置 -->
+          <div id="sub-settings" class="subview">
+            <div class="panel-card">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <div>
+                  <div style="font-size: 14.5px; font-weight: 700;">异常店铺看板</div>
+                  <div style="font-size: 12px; color: var(--text-muted);">抓取失败、触发验证码挑战或卖家记号格式异常记录</div>
+                </div>
+              </div>
+              <div id="anomalies-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+            </div>
+
+            <div class="panel-card">
+              <div style="margin-bottom: 14px;">
+                <div style="font-size: 14.5px; font-weight: 700;">基础参数配置</div>
+                <div style="font-size: 12px; color: var(--text-muted);">保存后立即对下一轮采集生效</div>
+              </div>
+              <div class="form-grid">
+                <div class="form-field">
+                  <label class="form-label">每日自动巡检开关</label>
+                  <select id="cfg-auto-enabled">
+                    <option value="1">开启（在采集时段内自动断点续扫）</option>
+                    <option value="0">暂停自动巡检（仅手动触发）</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label class="form-label">美国站锁定配送邮编</label>
+                  <input id="cfg-us-zip" type="text" value="10001" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">每日自动采集开始时间 (HH:MM)</label>
+                  <input id="cfg-win-start" type="text" value="09:00" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">每日自动采集结束时间 (HH:MM)</label>
+                  <input id="cfg-win-end" type="text" value="15:00" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">单店最小随机间隔（秒）</label>
+                  <input id="cfg-int-min" type="number" value="30" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">单店最大随机间隔（秒）</label>
+                  <input id="cfg-int-max" type="number" value="60" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">每扫满 N 家强制休息</label>
+                  <input id="cfg-rest-every" type="number" value="10" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">阶段休息时长（秒，180=3分钟）</label>
+                  <input id="cfg-rest-sec" type="number" value="180" />
+                </div>
+                <div class="form-field full">
+                  <label class="form-label">西柚洞察 API Key（二期「产品分析」前 5 竞品词库反查预留）</label>
+                  <input id="cfg-xiyou-key" type="text" placeholder="预留配置项：一期暂不调用，可提前保存" />
+                </div>
+              </div>
+              <div style="margin-top: 16px; display: flex; justify-content: flex-end;">
+                <button class="btn btn-primary" onclick="saveSettings()">保存设置</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let selectedDate = '';
+    let allStoresCache = [];
+    let manualCursorIdx = 0;
+    let searchTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._toastT);
+      window._toastT = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || '请求失败');
+      }
+      return data;
+    }
+
+    function switchMainView(viewId) {
+      document.querySelectorAll('.view-panel').forEach(p => p.classList.toggle('active', p.id === viewId));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.target === viewId));
+      if (viewId === 'view-fission') loadSeeds();
+      if (viewId === 'view-stores') {
+        loadStores();
+        loadLogs();
+        loadAnomalies();
+        loadSettings();
+      }
+    }
+
+    function switchStoreTab(subId) {
+      document.querySelectorAll('.subview').forEach(s => s.classList.toggle('active', s.id === subId));
+      document.querySelectorAll('.subtab-item').forEach(t => t.classList.toggle('active', t.dataset.sub === subId));
+      if (subId === 'sub-logs') loadLogs();
+      if (subId === 'sub-settings') { loadAnomalies(); loadSettings(); }
+    }
+
+    async function refreshDashboard() {
+      try {
+        const { overview, engine } = await api('/api/dashboard');
+        document.getElementById('header-date-label').textContent = `当前日期：${overview.today_date}`;
+        document.getElementById('nav-badge-today').textContent = overview.today_new_count;
+        document.getElementById('nav-badge-seed').textContent = overview.seed_stores;
+        document.getElementById('nav-badge-stores').textContent = overview.total_stores;
+
+        document.getElementById('side-enabled-text').textContent = `${overview.enabled_stores} 个店铺运行中`;
+        document.getElementById('side-warn-text').textContent = `${overview.abnormal_stores} 个需要关注`;
+        document.getElementById('side-window-text').textContent =
+          `每日 ${engine.window_start}–${engine.window_end} 自动采集`;
+
+        document.getElementById('last-scan-text').textContent = overview.last_scan_at || '尚未执行首次建库扫描';
+        document.getElementById('kpi-today-new').textContent = overview.today_new_count;
+        document.getElementById('kpi-today-stores').textContent = `来自 ${overview.today_source_stores} 个监控店铺`;
+        document.getElementById('kpi-total-stores').textContent = overview.total_stores;
+        document.getElementById('kpi-baseline-info').textContent =
+          `${overview.enabled_stores} 个启用 · ${overview.baseline_stores} 个已建基准库`;
+        document.getElementById('kpi-7d-new').textContent = overview.seven_day_new_count;
+        document.getElementById('kpi-abnormal').textContent = overview.abnormal_stores;
+
+        const detailBtn = document.getElementById('btn-detail-enrich');
+        if (overview.pending_detail_count > 0 && !engine.running) {
+          detailBtn.style.display = 'inline-flex';
+          detailBtn.textContent = `补抓排名详情 (${overview.pending_detail_count})`;
+        } else {
+          detailBtn.style.display = 'none';
+        }
+
+        const pill = document.getElementById('auto-status-pill');
+        if (engine.running) {
+          pill.className = 'pill pill-ok';
+          pill.textContent = '● 正在执行采集';
+        } else if (engine.auto_enabled) {
+          pill.className = 'pill pill-ok';
+          pill.textContent = `● 自动巡检开启 (${engine.window_start}-${engine.window_end})`;
+        } else {
+          pill.className = 'pill pill-muted';
+          pill.textContent = '○ 自动巡检已暂停';
+        }
+
+        const banner = document.getElementById('live-banner');
+        const scanBtn = document.getElementById('btn-manual-scan');
+        if (engine.running) {
+          banner.classList.add('show');
+          document.getElementById('live-banner-msg').textContent = engine.message;
+          document.getElementById('live-banner-progress').textContent =
+            engine.phase === 'enriching_details'
+              ? `详情进度 ${engine.done_details}/${engine.total_details}`
+              : `店铺进度 ${engine.done_stores}/${engine.total_stores} · 新增 ${engine.new_arrivals_found}`;
+          scanBtn.disabled = true;
+        } else {
+          banner.classList.remove('show');
+          scanBtn.disabled = false;
+        }
+
+        if (!selectedDate) {
+          selectedDate = overview.today_date;
+        }
+        renderDateStrip(overview.date_strip);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderDateStrip(strip) {
+      const box = document.getElementById('date-strip');
+      box.innerHTML = strip.map(d => `
+        <div class="date-cell ${d.date === selectedDate ? 'selected' : ''}" onclick="selectDate('${d.date}')">
+          <div class="date-cell-title">${d.label}</div>
+          <div class="date-cell-sub">${d.short_date} · ${d.count} 件</div>
+        </div>
+      `).join('');
+    }
+
+    function selectDate(d) {
+      selectedDate = d;
+      refreshDashboard();
+      loadArrivals(1);
+    }
+
+    function debounceLoadArrivals() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => loadArrivals(1), 300);
+    }
+
+    async function loadArrivals(page = 1) {
+      const kw = document.getElementById('search-input').value.trim();
+      const sid = document.getElementById('store-filter').value;
+      const params = new URLSearchParams({
+        date: selectedDate,
+        seller_id: sid,
+        keyword: kw,
+        page: String(page),
+        page_size: '30',
+      });
+      const data = await api(`/api/arrivals?${params.toString()}`);
+      document.getElementById('arrivals-heading').textContent = `${data.date} 新增上架商品`;
+      document.getElementById('arrivals-page-info').textContent = `共 ${data.total} 件`;
+
+      const container = document.getElementById('arrivals-container');
+      if (!data.items.length) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div style="font-size: 15px; font-weight: 700; margin-bottom: 6px;">该日期暂无新增商品记录</div>
+            <div style="font-size: 12.5px; color: var(--text-muted);">
+              说明：142 家初始店铺第 1 次扫描会建立历史基准底库（不产旧品），基准建好后再次扫描发现的新 ASIN 会自动归档到此处。
+            </div>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = `<div class="product-grid">${data.items.map(item => {
+        const seqStr = item.store_seq ? `#${String(item.store_seq).padStart(3, '0')} · ` : '';
+        const timeShort = (item.discovered_at || '').slice(11, 16);
+        const imgHtml = item.image_url
+          ? `<img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.asin)}" loading="lazy" />`
+          : `<span style="color:var(--text-muted);font-size:12px;">暂无主图</span>`;
+
+        let rankHtml = '';
+        if (item.detail_status === 'done') {
+          rankHtml = `
+            <div class="rank-panel">
+              <div class="rank-line"><strong>大类：</strong>${escapeHtml(item.bsr_major_rank || '未披露 BSR')}</div>
+              <div class="rank-line"><strong>小类：</strong>${escapeHtml(item.bsr_minor_rank || '—')}</div>
+              <div class="rank-line"><strong>上架时间：</strong>${escapeHtml(item.date_first_available || '未披露')}</div>
+            </div>`;
+        } else if (item.detail_status === 'pending') {
+          rankHtml = `<div class="rank-panel"><div class="rank-line">⏳ 待第二层自动补抓大小类排名与上架时间</div></div>`;
+        } else {
+          rankHtml = `<div class="rank-panel"><div class="rank-line">⚠ 详情页暂未解析到排名信息</div></div>`;
+        }
+
+        return `
+          <article class="product-card">
+            <div class="product-thumb">
+              <span class="badge-new">NEW</span>
+              ${imgHtml}
+            </div>
+            <div class="product-body">
+              <div class="product-meta-top">
+                <span class="seller-tag">${escapeHtml(seqStr + item.seller_id)}</span>
+                <span>${escapeHtml(timeShort)}</span>
+              </div>
+              <a class="product-title" href="https://www.amazon.com/dp/${encodeURIComponent(item.asin)}" target="_blank" rel="noreferrer">
+                ${escapeHtml(item.title || item.asin)}
+              </a>
+              ${rankHtml}
+              <div class="product-asin-row">
+                <span class="mono" style="color:var(--text-sub);">ASIN: ${escapeHtml(item.asin)}</span>
+                <span class="price-tag">${escapeHtml(item.price || '—')}</span>
+              </div>
+            </div>
+            <div class="reverse-zone">
+              <button class="btn btn-outline btn-sm" disabled title="二期接入：搜前5个ASIN并调用西柚洞察生成独立窗口分析报告">产品分析</button>
+              <div class="keyword-box">二期接入西柚前 5 竞品词库分析</div>
+            </div>
+          </article>`;
+      }).join('')}</div>`;
+    }
+
+    async function loadStores() {
+      const data = await api('/api/stores');
+      allStoresCache = data.items || [];
+      document.getElementById('range-end').value = allStoresCache.length || 200;
+
+      // 同步更新新品页店铺下拉框
+      const sel = document.getElementById('store-filter');
+      const cur = sel.value;
+      sel.innerHTML = `<option value="">全部监控店铺 (${allStoresCache.length})</option>` +
+        allStoresCache.map(s => `<option value="${s.seller_id}">#${String(s.id).padStart(3, '0')} · ${s.seller_id}</option>`).join('');
+      sel.value = cur;
+
+      const tbody = document.getElementById('stores-tbody');
+      tbody.innerHTML = allStoresCache.map(s => {
+        const seq = String(s.id).padStart(3, '0');
+        let pillHtml = '';
+        if (s.status === 'invalid') {
+          pillHtml = `<span class="pill pill-err">✕ 失效</span>`;
+        } else if (s.status === 'warning' || s.is_stale_8d) {
+          pillHtml = `<span class="pill pill-warn">⚠ ${s.is_stale_8d ? '8天无新品' : '需关注'}</span>`;
+        } else {
+          pillHtml = `<span class="pill pill-ok">● 正常</span>`;
+        }
+        const baseBadge = s.baseline_ready
+          ? `<span class="pill pill-muted" style="margin-left:5px;">已建基准</span>`
+          : `<span class="pill pill-muted" style="margin-left:5px;">待建基准</span>`;
+
+        return `
+          <tr class="${s.status !== 'normal' ? 'warn-row' : ''}">
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span class="store-index">#${seq}</span>
+                <div>
+                  <div style="font-weight:600;">${escapeHtml(s.name)}</div>
+                  <div class="mono" style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(s.seller_id)}</div>
+                </div>
+              </div>
+            </td>
+            <td>
+              ${pillHtml}${baseBadge}
+              ${s.status_note ? `<div style="font-size:11px;color:var(--warn-text);margin-top:3px;">${escapeHtml(s.status_note)}</div>` : ''}
+            </td>
+            <td class="mono">${escapeHtml(s.last_scanned_at || '从未扫描')}</td>
+            <td>${s.product_count} 件</td>
+            <td style="text-align:right;">
+              <div style="display:inline-flex;align-items:center;gap:6px;">
+                <button class="btn btn-outline btn-sm" onclick="scanSingleStore(${s.id})">单独扫描</button>
+                <button class="btn btn-outline btn-sm" onclick="openStore(${s.id})">打开店铺</button>
+                <button class="switch-btn ${s.enabled ? '' : 'off'}" onclick="toggleStore(${s.id}, ${!s.enabled})" title="启用/停用"></button>
+                <button class="btn btn-danger btn-sm" onclick="removeStore(${s.id})">删除</button>
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    async function loadSeeds() {
+      const data = await api('/api/stores?only_seeds=true');
+      const box = document.getElementById('seed-grid');
+      if (!data.items.length) {
+        box.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">暂无种子店铺，可在上方输入 Seller ID 添加。</div>`;
+        return;
+      }
+      box.innerHTML = data.items.map(s => `
+        <div class="seed-card ${s.is_stale_8d ? 'stale' : ''}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="mono" style="font-size:16px;font-weight:700;">${escapeHtml(s.seller_id)}</span>
+            <span class="pill ${s.is_stale_8d ? 'pill-warn' : 'pill-ok'}">
+              ${s.is_stale_8d ? '种子店 · 8天无新品' : '种子店 · 活跃'}
+            </span>
+          </div>
+          <div style="font-size:12px;color:var(--text-sub);">
+            监控商品数：<strong>${s.product_count}</strong> · 最后扫描：<span class="mono">${escapeHtml(s.last_scanned_at || '未扫描')}</span>
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button class="btn btn-danger btn-sm" onclick="removeStore(${s.id}, true)">删除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function addSeedStore() {
+      const val = document.getElementById('seed-input').value.trim();
+      if (!val) return;
+      try {
+        const res = await api('/api/stores/import', {
+          method: 'POST',
+          body: JSON.stringify({ raw_text: val, is_seed: true }),
+        });
+        document.getElementById('seed-input').value = '';
+        showToast(`已添加到种子池（新增 ${res.added}）`);
+        loadSeeds();
+        refreshDashboard();
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function loadLogs() {
+      const data = await api('/api/logs');
+      const tbody = document.getElementById('logs-tbody');
+      if (!data.items.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:28px;">暂无扫描日志</td></tr>`;
+        return;
+      }
+      const badgeMap = {
+        baseline: '<span class="pill pill-muted">首次建基准</span>',
+        success_new: '<span class="pill pill-ok">成功有新品</span>',
+        success_none: '<span class="pill pill-muted">成功无新品</span>',
+        failed: '<span class="pill pill-err">失败</span>',
+      };
+      tbody.innerHTML = data.items.map(l => `
+        <tr>
+          <td class="mono">${escapeHtml(l.scanned_at)}</td>
+          <td class="mono">#${String(l.store_seq).padStart(3, '0')} · ${escapeHtml(l.seller_id)}</td>
+          <td>${l.task_type === 'auto' ? '自动' : '手动'}</td>
+          <td>${badgeMap[l.result_type] || l.result_type}</td>
+          <td><strong style="color:${l.new_count > 0 ? 'var(--ok-text)' : 'inherit'};">${l.new_count > 0 ? '+' + l.new_count : '0'}</strong></td>
+          <td style="color:var(--text-sub);">${escapeHtml(l.message)}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadAnomalies() {
+      const data = await api('/api/anomalies');
+      const box = document.getElementById('anomalies-list');
+      if (!data.items.length) {
+        box.innerHTML = `<div style="color:var(--text-muted);font-size:12.5px;padding:10px 0;">当前无未处理异常店铺 🎉</div>`;
+        return;
+      }
+      box.innerHTML = data.items.map(a => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:10px;background:var(--warn-bg);border:1px solid var(--warn-border);">
+          <div>
+            <div><strong class="mono">#${String(a.store_seq).padStart(3, '0')} · ${escapeHtml(a.seller_id)}</strong> <span class="pill pill-warn" style="margin-left:6px;">${escapeHtml(a.anomaly_type)}</span></div>
+            <div style="font-size:12px;color:var(--text-sub);margin-top:3px;">${escapeHtml(a.occurred_at)} · ${escapeHtml(a.detail)}</div>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="resolveAnomaly(${a.id})">标记已处理</button>
+        </div>
+      `).join('');
+    }
+
+    async function resolveAnomaly(id) {
+      await api(`/api/anomalies/${id}/resolve`, { method: 'POST' });
+      showToast('已标记处理');
+      loadAnomalies();
+      refreshDashboard();
+    }
+
+    async function loadSettings() {
+      const { settings } = await api('/api/settings');
+      document.getElementById('cfg-auto-enabled').value = settings.auto_enabled || '1';
+      document.getElementById('cfg-us-zip').value = settings.us_zip_code || '10001';
+      document.getElementById('cfg-win-start').value = settings.window_start || '09:00';
+      document.getElementById('cfg-win-end').value = settings.window_end || '15:00';
+      document.getElementById('cfg-int-min').value = settings.interval_min_sec || '30';
+      document.getElementById('cfg-int-max').value = settings.interval_max_sec || '60';
+      document.getElementById('cfg-rest-every').value = settings.rest_every_n_stores || '10';
+      document.getElementById('cfg-rest-sec').value = settings.rest_duration_sec || '180';
+      document.getElementById('cfg-xiyou-key').value = settings.xiyou_api_key || '';
+    }
+
+    async function saveSettings() {
+      const payload = {
+        auto_enabled: document.getElementById('cfg-auto-enabled').value,
+        us_zip_code: document.getElementById('cfg-us-zip').value.trim(),
+        window_start: document.getElementById('cfg-win-start').value.trim(),
+        window_end: document.getElementById('cfg-win-end').value.trim(),
+        interval_min_sec: document.getElementById('cfg-int-min').value,
+        interval_max_sec: document.getElementById('cfg-int-max').value,
+        rest_every_n_stores: document.getElementById('cfg-rest-every').value,
+        rest_duration_sec: document.getElementById('cfg-rest-sec').value,
+        xiyou_api_key: document.getElementById('cfg-xiyou-key').value.trim(),
+      };
+      await api('/api/settings', { method: 'POST', body: JSON.stringify({ settings: payload }) });
+      showToast('基础参数已保存生效');
+      refreshDashboard();
+    }
+
+    async function startScan(mode) {
+      try {
+        const res = await api('/api/scan/start', { method: 'POST', body: JSON.stringify({ mode }) });
+        showToast(res.message || `已启动单窗口采集（目标 ${res.count} 项）`);
+        refreshDashboard();
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function startRangeScan() {
+      const s = parseInt(document.getElementById('range-start').value || '1', 10);
+      const e = parseInt(document.getElementById('range-end').value || '200', 10);
+      try {
+        const res = await api('/api/scan/start', {
+          method: 'POST',
+          body: JSON.stringify({ mode: 'range', start_id: s, end_id: e }),
+        });
+        showToast(`已启动编号 #${s}–#${e} 范围扫描（共 ${res.count} 家启用店铺）`);
+        refreshDashboard();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function scanSingleStore(storeId) {
+      try {
+        await api('/api/scan/start', {
+          method: 'POST',
+          body: JSON.stringify({ mode: 'single', store_id: storeId }),
+        });
+        showToast(`已触发店铺 #${storeId} 单独扫描`);
+        refreshDashboard();
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function stopScan() {
+      await api('/api/scan/stop', { method: 'POST' });
+      showToast('正在安全停止当前采集任务...');
+      refreshDashboard();
+    }
+
+    async function openStore(storeId) {
+      try {
+        const res = await api(`/api/stores/${storeId}/open`, { method: 'POST' });
+        if (!res.opened_in_controlled_chrome) {
+          window.open(res.url, '_blank');
+        } else {
+          showToast('已在受控 Chrome 单窗口打开该店铺');
+        }
+        loadStores();
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function openNextStore() {
+      if (!allStoresCache.length) await loadStores();
+      const enabledList = allStoresCache.filter(s => s.enabled);
+      if (!enabledList.length) return showToast('暂无启用的店铺');
+      if (manualCursorIdx >= enabledList.length) manualCursorIdx = 0;
+      const target = enabledList[manualCursorIdx++];
+      await openStore(target.id);
+    }
+
+    async function toggleStore(storeId, enabled) {
+      await api(`/api/stores/${storeId}/toggle`, {
+        method: 'POST',
+        body: JSON.stringify({ enabled }),
+      });
+      loadStores();
+      refreshDashboard();
+    }
+
+    async function removeStore(storeId, fromSeed = false) {
+      if (!confirm('确认删除该店铺吗？（删除后不会再被自动导入）')) return;
+      await api(`/api/stores/${storeId}`, { method: 'DELETE' });
+      showToast('店铺已移除');
+      if (fromSeed) loadSeeds(); else loadStores();
+      refreshDashboard();
+    }
+
+    function openImportModal() { document.getElementById('import-modal').classList.add('show'); }
+    function closeImportModal() { document.getElementById('import-modal').classList.remove('show'); }
+
+    async function submitImportStores(isSeed = false) {
+      const txt = document.getElementById('import-textarea').value.trim();
+      if (!txt) return showToast('请先粘贴卖家记号');
+      try {
+        const res = await api('/api/stores/import', {
+          method: 'POST',
+          body: JSON.stringify({ raw_text: txt, is_seed: isSeed }),
+        });
+        document.getElementById('import-textarea').value = '';
+        closeImportModal();
+        showToast(`成功新增 ${res.added} 家店铺（跳过重复 ${res.skipped} 家）`);
+        loadStores();
+        refreshDashboard();
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function reloadSeedTxt() {
+      const res = await api('/api/stores/reload-seeds', { method: 'POST' });
+      closeImportModal();
+      showToast(`已同步 seller_ids.txt，新增 ${res.added} 家`);
+      loadStores();
+      refreshDashboard();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // 初始化加载与轮询
+    (async function init() {
+      await refreshDashboard();
+      await loadStores();
+      await loadArrivals(1);
+      setInterval(async () => {
+        const wasRunning = document.getElementById('live-banner').classList.contains('show');
+        await refreshDashboard();
+        const isRunning = document.getElementById('live-banner').classList.contains('show');
+        if (wasRunning && !isRunning) {
+          loadArrivals(1);
+          loadStores();
+        }
+      }, 3000);
+    })();
+  </script>
+</body>
+</html>

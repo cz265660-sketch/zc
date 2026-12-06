@@ -28,8 +28,8 @@ $GitExe = Find-Executable -CommandName "git" -FallbackPaths @(
     "C:\Program Files\Git\cmd\git.exe",
     "C:\Program Files (x86)\Git\cmd\git.exe",
     "$env:LOCALAPPDATA\Programs\Git\cmd\git.exe",
-    "$env:USERPROFILE\.workbuddy\binaries\PortableGit\versions\1.2.0\cmd\git.exe",
-    "$env:USERPROFILE\.cache\codex-runtimes\codex-primary-runtime\dependencies\native\git\cmd\git.exe"
+    "$env:USERPROFILE\.cache\codex-runtimes\codex-primary-runtime\dependencies\native\git\cmd\git.exe",
+    "$env:USERPROFILE\.workbuddy\binaries\PortableGit\versions\1.2.0\cmd\git.exe"
 )
 
 $UvExe = Find-Executable -CommandName "uv" -FallbackPaths @(

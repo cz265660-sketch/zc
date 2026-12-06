@@ -14,6 +14,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote_plus
 
 from playwright.async_api import BrowserContext, Page, Playwright, async_playwright
 
@@ -338,6 +339,86 @@ class PersistentChromeSession:
             "image_url": raw_info.get("image_url") or "",
         }
 
+    async def search_top_asins_by_title(
+        self,
+        product_title: str,
+        top_k: int = 5,
+        exclude_asin: str = "",
+        us_zip: str = "10001",
+    ) -> list[str]:
+        """裂变步骤 B：用商品标题在亚马逊美国站前台搜索，提取自然排名前 top_k 个竞品 ASIN。"""
+        cleaned = re.sub(r"[\[\]【】()（）|｜/]+", " ", product_title or "")
+        words = [w for w in cleaned.split() if len(w) > 1]
+        query = " ".join(words[:14])[:120].strip()
+        if not query:
+            return []
+
+        await self.ensure_us_zip_code(us_zip)
+        page = await self.get_page()
+
+        url = f"https://www.amazon.com/s?k={quote_plus(query)}&language=en_US"
+        resp = await page.goto(url, wait_until="domcontentloaded", timeout=45000)
+        await asyncio.sleep(random.uniform(2.2, 3.6))
+        await self._check_page_health(page, resp.status if resp else None)
+
+        asins: list[str] = await page.evaluate(
+            """({ maxCount, skipAsin }) => {
+                const cards = Array.from(
+                    document.querySelectorAll('div[data-component-type="s-search-result"][data-asin]')
+                );
+                const out = [];
+                const seen = new Set();
+                for (const card of cards) {
+                    const asin = (card.getAttribute('data-asin') || '').trim();
+                    if (!asin || asin === skipAsin || seen.has(asin)) continue;
+                    if (card.classList.contains('AdHolder')) continue;
+                    const sp = card.querySelector('.puis-sponsored-label-text, [data-component-type="sp-sponsored-result"]');
+                    if (sp) continue;
+                    out.push(asin);
+                    seen.add(asin);
+                    if (out.length >= maxCount) break;
+                }
+                return out;
+            }""",
+            {"maxCount": top_k, "skipAsin": exclude_asin},
+        )
+        return asins or []
+
+    async def fetch_asin_seller_info(self, asin: str, us_zip: str = "10001") -> dict[str, str]:
+        """裂变步骤 C：访问竞品 /dp/{ASIN} 页面，提取其购物车第三方卖家 Seller ID 与店铺名。"""
+        await self.ensure_us_zip_code(us_zip)
+        page = await self.get_page()
+
+        url = f"https://www.amazon.com/dp/{asin}?th=1&psc=1&language=en_US"
+        resp = await page.goto(url, wait_until="domcontentloaded", timeout=45000)
+        await asyncio.sleep(random.uniform(2.0, 3.4))
+        await self._check_page_health(page, resp.status if resp else None)
+
+        seller_info = await page.evaluate(
+            """() => {
+                const candidates = [
+                    document.querySelector('#sellerProfileTriggerId'),
+                    ...Array.from(document.querySelectorAll('#merchant-info a, #tabular-buybox a, #shipsFromSoldBy_feature_div a, #buybox a'))
+                ].filter(Boolean);
+
+                for (const a of candidates) {
+                    const href = a.getAttribute('href') || '';
+                    const m = href.match(/[?&](?:seller|me)=(A[A-Z0-9]{9,20})/i);
+                    if (m && m[1]) {
+                        return {
+                            seller_id: m[1].toUpperCase(),
+                            merchant_name: (a.innerText || '').trim()
+                        };
+                    }
+                }
+                return { seller_id: '', merchant_name: '' };
+            }"""
+        )
+        return {
+            "seller_id": seller_info.get("seller_id") or "",
+            "merchant_name": seller_info.get("merchant_name") or "",
+        }
+
 
 class ScanEngine:
     """单窗口任务协调器：统一调度第一层扫店、第二层补详情与每日 09:00–15:00 自动定时窗口。"""
@@ -424,6 +505,44 @@ class ScanEngine:
             return False
         self._current_task = asyncio.create_task(
             self._run_pipeline(stores=stores, task_type=task_type, run_tier2_after=run_tier2_after)
+        )
+        return True
+
+    async def force_start_store_scan(
+        self,
+        stores: list[dict[str, Any]],
+        task_type: str = "manual",
+        run_tier2_after: bool = True,
+    ) -> bool:
+        """结束当前运行中的旧任务（如有），并立即启动指定范围的扫描任务。"""
+        if self.state["running"] or self._lock.locked():
+            self.request_stop()
+            if self._current_task and not self._current_task.done():
+                try:
+                    await asyncio.wait_for(self._current_task, timeout=12.0)
+                except Exception:
+                    pass
+        return self.trigger_store_scan(
+            stores=stores,
+            task_type=task_type,
+            run_tier2_after=run_tier2_after,
+        )
+
+    def trigger_fission(
+        self,
+        seed_stores: list[dict[str, Any]],
+        products_per_seed: int = 3,
+        asins_per_product: int = 5,
+    ) -> bool:
+        """触发手动裂变任务（3×3×5：取种子店最新 3 款产品 -> 搜前 5 竞品 ASIN -> 提取去重卖家记号）。"""
+        if self._lock.locked() or self.state["running"]:
+            return False
+        self._current_task = asyncio.create_task(
+            self._run_fission_pipeline(
+                seed_stores=seed_stores,
+                products_per_seed=products_per_seed,
+                asins_per_product=asins_per_product,
+            )
         )
         return True
 
@@ -636,6 +755,171 @@ class ScanEngine:
                         "phase": "idle",
                         "wait_remaining_sec": 0,
                         "message": final_msg,
+                        "last_finished_at": finished_time,
+                    }
+                )
+
+    async def _run_fission_pipeline(
+        self,
+        seed_stores: list[dict[str, Any]],
+        products_per_seed: int = 3,
+        asins_per_product: int = 5,
+    ) -> None:
+        """执行店铺裂变：种子店最新 3 款产品 -> 标题搜前 5 竞品 ASIN -> 解析去重卖家记号入库。"""
+        async with self._lock:
+            self._stop_event.clear()
+            settings = self.db.get_settings()
+            us_zip = settings.get("us_zip_code", "10001") or "10001"
+
+            discovered_count = 0
+            inspected_asins: set[str] = set()
+            captcha_halted = False
+
+            self.state.update(
+                {
+                    "running": True,
+                    "phase": "fission",
+                    "task_type": "fission",
+                    "current_store_seq": 0,
+                    "current_seller_id": "",
+                    "done_stores": 0,
+                    "total_stores": len(seed_stores),
+                    "new_arrivals_found": 0,
+                    "done_details": 0,
+                    "total_details": 0,
+                    "wait_remaining_sec": 0,
+                    "message": f"启动种子裂变：共 {len(seed_stores)} 家种子店...",
+                }
+            )
+
+            try:
+                for s_idx, seed in enumerate(seed_stores, start=1):
+                    if self._stop_event.is_set() or captcha_halted:
+                        break
+
+                    seed_sid = seed["seller_id"]
+                    seed_seq = seed["id"]
+                    self.state["current_store_seq"] = seed_seq
+                    self.state["current_seller_id"] = seed_sid
+                    self.state["message"] = (
+                        f"[裂变 {s_idx}/{len(seed_stores)}] 正在提取种子店 {seed_sid} 最新 {products_per_seed} 款产品..."
+                    )
+
+                    try:
+                        store_res = await self.browser.fetch_store_newest_arrivals(
+                            seller_id=seed_sid,
+                            top_n=max(products_per_seed, 3),
+                            us_zip=us_zip,
+                        )
+                        seed_products = [
+                            p for p in (store_res.get("items") or []) if p.get("title")
+                        ][:products_per_seed]
+                    except CaptchaChallengeError as exc:
+                        self.state["message"] = str(exc)
+                        captcha_halted = True
+                        break
+                    except Exception as exc:
+                        logger.warning("裂变读取种子店 %s 失败: %s", seed_sid, exc)
+                        self.state["done_stores"] = s_idx
+                        continue
+
+                    if not await self._interruptible_sleep(
+                        random.uniform(6, 11),
+                        f"[裂变 {s_idx}/{len(seed_stores)}] 已取 {len(seed_products)} 款产品，准备前台搜索",
+                    ):
+                        break
+
+                    for p_idx, prod in enumerate(seed_products, start=1):
+                        if self._stop_event.is_set() or captcha_halted:
+                            break
+
+                        p_title = prod.get("title", "")
+                        p_asin = prod.get("asin", "")
+                        self.state["message"] = (
+                            f"[裂变 种子{s_idx}/{len(seed_stores)} · 产品{p_idx}/{len(seed_products)}] "
+                            f"搜索标题前 {asins_per_product} 个竞品 ASIN（已新增卖家 {discovered_count} 家）..."
+                        )
+
+                        try:
+                            comp_asins = await self.browser.search_top_asins_by_title(
+                                product_title=p_title,
+                                top_k=asins_per_product,
+                                exclude_asin=p_asin,
+                                us_zip=us_zip,
+                            )
+                        except CaptchaChallengeError as exc:
+                            self.state["message"] = str(exc)
+                            captcha_halted = True
+                            break
+                        except Exception as exc:
+                            logger.warning("裂变标题搜索失败 (%s): %s", p_asin, exc)
+                            continue
+
+                        if not await self._interruptible_sleep(
+                            random.uniform(7, 13),
+                            f"搜索到 {len(comp_asins)} 个竞品 ASIN，准备提取卖家记号",
+                        ):
+                            break
+
+                        for a_idx, c_asin in enumerate(comp_asins, start=1):
+                            if self._stop_event.is_set() or captcha_halted:
+                                break
+                            if c_asin in inspected_asins:
+                                continue
+                            inspected_asins.add(c_asin)
+
+                            self.state["message"] = (
+                                f"[裂变 种子{s_idx}/{len(seed_stores)} · 产品{p_idx}/{len(seed_products)} · "
+                                f"竞品{a_idx}/{len(comp_asins)}] 解析 /dp/{c_asin} 卖家（已新增 {discovered_count} 家）..."
+                            )
+
+                            try:
+                                seller_info = await self.browser.fetch_asin_seller_info(
+                                    asin=c_asin,
+                                    us_zip=us_zip,
+                                )
+                                found_sid = seller_info.get("seller_id") or ""
+                                if found_sid and found_sid != seed_sid:
+                                    rec = self.db.record_fission_discovery(
+                                        discovered_seller_id=found_sid,
+                                        merchant_name=seller_info.get("merchant_name") or "",
+                                        via_asin=c_asin,
+                                        via_product_title=p_title,
+                                        seed_seller_id=seed_sid,
+                                    )
+                                    if rec.get("added"):
+                                        discovered_count += 1
+                                        self.state["new_arrivals_found"] = discovered_count
+                            except CaptchaChallengeError as exc:
+                                self.state["message"] = str(exc)
+                                captcha_halted = True
+                                break
+                            except Exception as exc:
+                                logger.warning("解析竞品卖家 /dp/%s 失败: %s", c_asin, exc)
+
+                            if not await self._interruptible_sleep(
+                                random.uniform(8, 15),
+                                f"已检查 /dp/{c_asin}（累计新增卖家 {discovered_count} 家），防风控间隔",
+                            ):
+                                break
+
+                    self.state["done_stores"] = s_idx
+
+            finally:
+                finished_time = now_local_str()
+                if captcha_halted:
+                    msg = f"裂变遇到验证码已安全暂停（本次已入库 {discovered_count} 家新卖家）"
+                elif self._stop_event.is_set():
+                    msg = f"裂变已手动停止（本次已入库 {discovered_count} 家新卖家）"
+                else:
+                    msg = f"裂变完成！共去重入库 {discovered_count} 家新监控店铺"
+
+                self.state.update(
+                    {
+                        "running": False,
+                        "phase": "idle",
+                        "wait_remaining_sec": 0,
+                        "message": msg,
                         "last_finished_at": finished_time,
                     }
                 )

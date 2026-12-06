@@ -178,8 +178,31 @@ class WatchDatabase:
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS fission_results (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    discovered_seller_id TEXT NOT NULL,
+                    merchant_name TEXT NOT NULL DEFAULT '',
+                    via_asin TEXT NOT NULL,
+                    via_product_title TEXT NOT NULL DEFAULT '',
+                    seed_seller_id TEXT NOT NULL,
+                    added_to_monitor INTEGER NOT NULL DEFAULT 1,
+                    new_store_seq INTEGER NOT NULL DEFAULT 0,
+                    discovered_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_fission_results_id
+                    ON fission_results(id DESC);
                 """
             )
+            # 无损增量迁移列（保留已有扫描数据）
+            existing_cols = {
+                r["name"] for r in conn.execute("PRAGMA table_info(stores)").fetchall()
+            }
+            if "fission_checked" not in existing_cols:
+                conn.execute(
+                    "ALTER TABLE stores ADD COLUMN fission_checked INTEGER NOT NULL DEFAULT 1"
+                )
 
     def _init_default_settings(self) -> None:
         with self._connect() as conn:
@@ -673,11 +696,13 @@ class WatchDatabase:
                 SELECT
                     COUNT(*) AS total_stores,
                     SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END) AS enabled_stores,
+                    SUM(CASE WHEN enabled = 1 AND last_scanned_date = ? THEN 1 ELSE 0 END) AS scanned_today_stores,
                     SUM(CASE WHEN status != 'normal' THEN 1 ELSE 0 END) AS abnormal_stores,
                     SUM(CASE WHEN baseline_ready = 1 THEN 1 ELSE 0 END) AS baseline_stores,
                     SUM(CASE WHEN is_seed = 1 THEN 1 ELSE 0 END) AS seed_stores
                 FROM stores
-                """
+                """,
+                (today,),
             ).fetchone()
 
             seven_day_total = conn.execute(
@@ -729,6 +754,7 @@ class WatchDatabase:
             "today_source_stores": today_row["store_cnt"] or 0,
             "total_stores": store_stats["total_stores"] or 0,
             "enabled_stores": store_stats["enabled_stores"] or 0,
+            "scanned_today_stores": store_stats["scanned_today_stores"] or 0,
             "baseline_stores": store_stats["baseline_stores"] or 0,
             "seed_stores": store_stats["seed_stores"] or 0,
             "abnormal_stores": store_stats["abnormal_stores"] or 0,
@@ -822,7 +848,115 @@ class WatchDatabase:
                 return False
             conn.execute("UPDATE anomalies SET resolved = 1 WHERE id = ?", (anomaly_id,))
             conn.execute(
-                "UPDATE stores SET status = 'normal', status_note = '' WHERE id = ? AND status = 'warning'",
+                "UPDATE stores SET status = 'normal', status_note = '' WHERE id = ? AND status != 'normal'",
                 (row["store_seq"],),
             )
             return True
+
+    def restore_store_normal(self, store_id: int) -> bool:
+        """手动将异常标记的店铺恢复为正常并重新启用。"""
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE stores SET status = 'normal', status_note = '', enabled = 1 WHERE id = ?",
+                (store_id,),
+            )
+            conn.execute("UPDATE anomalies SET resolved = 1 WHERE store_seq = ?", (store_id,))
+            return cur.rowcount > 0
+
+    # -------------------- 手动裂变（种子店铺池与 3×3×5 裂变入库） --------------------
+
+    def set_store_seed(self, store_id: int, is_seed: bool) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE stores SET is_seed = ?, fission_checked = ? WHERE id = ?",
+                (1 if is_seed else 0, 1 if is_seed else 0, store_id),
+            )
+            return cur.rowcount > 0
+
+    def set_fission_checked(self, store_id: int, checked: bool) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE stores SET fission_checked = ? WHERE id = ?",
+                (1 if checked else 0, store_id),
+            )
+            return cur.rowcount > 0
+
+    def get_participating_seed_stores(self) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM stores
+                WHERE is_seed = 1 AND fission_checked = 1
+                ORDER BY id ASC
+                """
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def record_fission_discovery(
+        self,
+        discovered_seller_id: str,
+        merchant_name: str,
+        via_asin: str,
+        via_product_title: str,
+        seed_seller_id: str,
+    ) -> dict[str, Any]:
+        """将裂变发现的第三方卖家去重写入监控店铺池（排除亚马逊自营、已有店铺与已删黑名单）。"""
+        sid = extract_seller_id(discovered_seller_id)
+        # ATVPDKIKX0DER 为 Amazon.com 官方自营记号，不作为第三方同行入库
+        if not sid or len(sid) < 10 or not sid.startswith("A") or sid == "ATVPDKIKX0DER":
+            return {"added": False, "reason": "invalid_or_amazon_retail"}
+
+        now = now_local_str()
+        with self._connect() as conn:
+            in_deleted = conn.execute(
+                "SELECT 1 FROM deleted_sellers WHERE seller_id = ?", (sid,)
+            ).fetchone()
+            if in_deleted:
+                return {"added": False, "reason": "deleted_blacklist"}
+
+            in_stores = conn.execute(
+                "SELECT id FROM stores WHERE seller_id = ?", (sid,)
+            ).fetchone()
+            if in_stores:
+                return {"added": False, "reason": "already_exists", "store_id": in_stores["id"]}
+
+            cur = conn.execute(
+                """
+                INSERT INTO stores (
+                    seller_id, name, enabled, status, status_note,
+                    baseline_ready, is_seed, fission_checked, source, created_at
+                ) VALUES (?, '', 1, 'normal', '', 0, 0, 0, ?, ?)
+                """,
+                (sid, f"fission:{seed_seller_id}", now),
+            )
+            new_seq = cur.lastrowid or 0
+            display_name = merchant_name.strip()[:50] if merchant_name.strip() else f"Fission-{new_seq:03d}"
+            conn.execute("UPDATE stores SET name = ? WHERE id = ?", (display_name, new_seq))
+
+            conn.execute(
+                """
+                INSERT INTO fission_results (
+                    discovered_seller_id, merchant_name, via_asin,
+                    via_product_title, seed_seller_id, added_to_monitor,
+                    new_store_seq, discovered_at
+                ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+                """,
+                (
+                    sid,
+                    display_name,
+                    via_asin,
+                    via_product_title[:200],
+                    seed_seller_id,
+                    new_seq,
+                    now,
+                ),
+            )
+            return {"added": True, "seller_id": sid, "new_store_seq": new_seq}
+
+    def list_fission_results(self, limit: int = 80) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM fission_results ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+            return [dict(r) for r in rows]

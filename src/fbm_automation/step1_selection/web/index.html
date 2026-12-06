@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AMZ Watch · 选品监控系统</title>
+  <title>AMZ Watch · 店铺上新与裂变监控系统</title>
   <style>
     :root {
       --sidebar-bg: #0E332C;
@@ -30,7 +30,7 @@
       --err-border: #FECACA;
       --radius-lg: 14px;
       --radius-md: 10px;
-      --radius-sm: 7px;
+      --radius-sm: 8px;
       --shadow-sm: 0 1px 3px rgba(14, 51, 44, 0.05), 0 1px 2px rgba(14, 51, 44, 0.03);
     }
 
@@ -64,156 +64,122 @@
     }
 
     .brand-box {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      padding: 4px 8px 18px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex; align-items: center; gap: 11px;
+      padding: 4px 8px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
-
     .brand-logo {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: var(--brand-soft);
-      color: var(--sidebar-bg);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
+      width: 36px; height: 36px; border-radius: 10px;
+      background: var(--brand-soft); color: var(--sidebar-bg);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
-
     .brand-title { font-size: 16px; font-weight: 700; color: #FFFFFF; line-height: 1.2; }
     .brand-sub { font-size: 11px; color: rgba(214, 240, 233, 0.68); margin-top: 2px; }
 
     .nav-group-label {
-      font-size: 11px;
-      color: rgba(214, 240, 233, 0.48);
-      padding: 16px 10px 8px;
-      letter-spacing: 0.6px;
+      font-size: 11px; color: rgba(214, 240, 233, 0.48);
+      padding: 16px 10px 8px; letter-spacing: 0.6px;
     }
-
     .nav-list { list-style: none; display: flex; flex-direction: column; gap: 5px; }
-
     .nav-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 12px;
-      border-radius: var(--radius-md);
-      cursor: pointer;
-      color: rgba(236, 245, 242, 0.82);
-      font-size: 13px;
-      font-weight: 500;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-radius: var(--radius-md); cursor: pointer;
+      color: rgba(236, 245, 242, 0.82); font-size: 13px; font-weight: 500;
       transition: all 0.15s ease;
     }
-
     .nav-item:hover { background-color: var(--sidebar-hover); color: #FFFFFF; }
     .nav-item.active { background-color: var(--brand-soft); color: var(--sidebar-bg); font-weight: 600; }
     .nav-item-left { display: flex; align-items: center; gap: 9px; }
 
     .nav-badge {
-      font-size: 11px;
-      padding: 1px 8px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.12);
-      color: #E2F2EE;
-      font-weight: 600;
+      font-size: 11px; padding: 1px 8px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12); color: #E2F2EE; font-weight: 600;
     }
-
     .nav-item.active .nav-badge { background: rgba(14, 51, 44, 0.12); color: var(--sidebar-bg); }
 
     .sidebar-footer { display: flex; flex-direction: column; gap: 10px; }
-
     .side-status-card {
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: var(--radius-md);
-      padding: 11px 12px;
+      border-radius: var(--radius-md); padding: 11px 12px;
+      transition: background 0.15s;
     }
-
+    .side-status-card.clickable { cursor: pointer; }
+    .side-status-card.clickable:hover { background: rgba(255, 255, 255, 0.11); }
     .side-status-label { font-size: 11px; color: rgba(214, 240, 233, 0.62); margin-bottom: 5px; }
     .side-status-row { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: #FFFFFF; }
-
     .dot-green {
       width: 7px; height: 7px; border-radius: 50%;
       background: #34D399; box-shadow: 0 0 6px rgba(52, 211, 153, 0.75);
       display: inline-block; flex-shrink: 0;
     }
-
-    .side-status-warn { font-size: 11px; color: #FCD34D; margin-top: 3px; padding-left: 14px; }
+    .side-status-warn { font-size: 11.5px; color: #FCD34D; margin-top: 4px; padding-left: 14px; text-decoration: underline; }
     .side-schedule-text { font-size: 11px; color: rgba(214, 240, 233, 0.72); line-height: 1.45; }
 
-    /* ================= 主区域 ================= */
-    .main-area { flex: 1; min-width: 0; padding: 20px 26px 40px; }
-    .container { max-width: 1280px; margin: 0 auto; }
+    /* ================= 右侧主区域与全局顶栏 ================= */
+    .main-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+    .global-header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 28px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    }
+    .header-date { font-size: 11.5px; color: var(--text-muted); }
+    .header-title { font-size: 18px; font-weight: 700; color: var(--text-main); line-height: 1.25; }
+    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .header-last-scan { text-align: right; font-size: 11.5px; color: var(--text-muted); margin-right: 2px; }
+    .header-last-scan strong { display: block; color: var(--text-main); font-size: 12px; }
+
+    .main-area { padding: 20px 28px 42px; flex: 1; }
+    .container { max-width: 1260px; margin: 0 auto; }
     .view-panel { display: none; }
     .view-panel.active { display: block; }
 
-    /* 实时任务运行横幅 */
+    /* 实时进度横幅 */
     .live-banner {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      display: none; align-items: center; justify-content: space-between; gap: 12px;
       background: linear-gradient(90deg, #0E332C 0%, #155244 100%);
-      color: #FFFFFF;
-      padding: 11px 18px;
-      border-radius: var(--radius-md);
-      margin-bottom: 14px;
-      box-shadow: var(--shadow-sm);
+      color: #FFFFFF; padding: 11px 18px; border-radius: var(--radius-md);
+      margin-bottom: 16px; box-shadow: var(--shadow-sm);
     }
-
     .live-banner.show { display: flex; }
-
     .pulse-dot {
       width: 8px; height: 8px; border-radius: 50%; background: #34D399;
       animation: pulse 1.2s infinite ease-in-out;
     }
-
     @keyframes pulse {
       0%, 100% { transform: scale(1); opacity: 1; }
       50% { transform: scale(1.35); opacity: 0.55; }
     }
 
-    .topbar {
-      display: flex; align-items: center; justify-content: space-between;
-      flex-wrap: wrap; gap: 12px;
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: var(--radius-lg); padding: 14px 20px;
-      box-shadow: var(--shadow-sm); margin-bottom: 16px;
-    }
-
-    .topbar-date { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
-    .topbar-title { font-size: 18px; font-weight: 700; color: var(--text-main); }
-    .topbar-right { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-    .scan-meta { font-size: 12px; color: var(--text-sub); }
-
-    /* 按钮与徽章 */
+    /* 通用徽标与按钮 */
     .pill {
       display: inline-flex; align-items: center; gap: 5px;
-      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap;
     }
     .pill-ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
-    .pill-muted { background: #F1F5F4; color: var(--text-sub); border: 1px solid var(--border); }
+    .pill-muted { background: #F1F5F4; color: var(--text-sub); border: 1px solid var(--border-strong); }
     .pill-warn { background: var(--warn-soft); color: var(--warn-text); border: 1px solid var(--warn-border); }
     .pill-err { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--err-border); }
 
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      padding: 7px 14px; border-radius: var(--radius-sm);
-      font-size: 12px; font-weight: 600; cursor: pointer;
-      border: 1px solid transparent; transition: all 0.15s ease;
-      font-family: inherit;
+      padding: 7px 15px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 600; cursor: pointer;
+      border: 1px solid transparent; transition: all 0.15s ease; font-family: inherit;
+      white-space: nowrap;
     }
+    .btn-rect { border-radius: var(--radius-sm); }
     .btn:disabled { opacity: 0.52; cursor: not-allowed; }
     .btn-primary { background: var(--brand); color: #FFFFFF; border-color: var(--brand); }
     .btn-primary:hover:not(:disabled) { background: var(--brand-dark); }
     .btn-outline { background: #FFFFFF; color: var(--text-main); border-color: var(--border-strong); }
     .btn-outline:hover:not(:disabled) { background: #F4F8F6; }
+    .btn-warn { background: var(--warn-soft); color: var(--warn-text); border-color: var(--warn-border); }
     .btn-danger { background: var(--err-bg); color: var(--err-text); border-color: var(--err-border); }
     .btn-danger:hover:not(:disabled) { background: #FEE2E2; }
-    .btn-sm { padding: 4px 10px; font-size: 11.5px; border-radius: 6px; }
+    .btn-sm { padding: 4px 11px; font-size: 11.5px; }
 
     input[type="text"], input[type="number"], select, textarea {
       font-family: inherit; font-size: 12.5px; color: var(--text-main);
@@ -221,6 +187,7 @@
       border-radius: var(--radius-sm); padding: 7px 11px; outline: none;
     }
     input:focus, select:focus, textarea:focus { border-color: var(--brand); }
+    .mono { font-family: Consolas, Monaco, "Courier New", monospace; }
 
     /* KPI 卡片 */
     .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
@@ -228,6 +195,8 @@
       background: var(--card); border: 1px solid var(--border);
       border-radius: var(--radius-lg); padding: 16px 18px; box-shadow: var(--shadow-sm);
     }
+    .kpi-card.clickable { cursor: pointer; transition: border-color 0.15s; }
+    .kpi-card.clickable:hover { border-color: var(--warn-border); }
     .kpi-card.highlight {
       background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 100%);
       border-color: var(--brand-dark); color: #FFFFFF;
@@ -239,13 +208,13 @@
     .kpi-card.highlight .kpi-foot { color: rgba(230, 244, 240, 0.82); }
     .kpi-foot.warn { color: var(--warn-text); font-weight: 600; }
 
-    /* 7天切换条 */
+    /* 7天日期切换条 */
     .date-strip {
       display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;
       background: var(--card); border: 1px solid var(--border);
       border-radius: var(--radius-lg); padding: 6px; box-shadow: var(--shadow-sm); margin-bottom: 16px;
     }
-    .date-cell { padding: 8px 11px; border-radius: 9px; cursor: pointer; transition: background 0.15s; }
+    .date-cell { padding: 8px 11px; border-radius: 9px; cursor: pointer; }
     .date-cell:hover { background: #F2F6F4; }
     .date-cell.selected { background: var(--brand); color: #FFFFFF; }
     .date-cell-title { font-size: 12px; font-weight: 600; }
@@ -256,8 +225,8 @@
       display: flex; align-items: center; justify-content: space-between;
       flex-wrap: wrap; gap: 10px; margin-bottom: 14px;
     }
-    .section-heading { font-size: 15px; font-weight: 700; }
-    .page-info { font-size: 12px; color: var(--text-muted); margin-left: 8px; }
+    .section-heading { font-size: 16px; font-weight: 700; }
+    .section-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
     /* 商品卡片网格 */
     .product-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -293,10 +262,8 @@
       display: flex; align-items: center; justify-content: space-between;
       padding-top: 6px; border-top: 1px dashed var(--border); font-size: 12px;
     }
-    .mono { font-family: Consolas, Monaco, "Courier New", monospace; }
     .price-tag { font-weight: 700; font-size: 13.5px; color: var(--text-main); }
 
-    /* 第二层排名与上架时间展示块 */
     .rank-panel {
       background: #F4F8F6; border: 1px solid #DDE7E3; border-radius: 7px;
       padding: 7px 9px; font-size: 11.5px; display: flex; flex-direction: column; gap: 3px;
@@ -304,7 +271,6 @@
     .rank-line { color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .rank-line strong { color: var(--brand-dark); }
 
-    /* 第三层预留反查分析区 */
     .reverse-zone {
       background: #F8FAF9; border-top: 1px solid var(--border);
       padding: 9px 14px; display: flex; align-items: center; gap: 8px;
@@ -317,19 +283,27 @@
 
     .empty-state {
       background: var(--card); border: 1px dashed var(--border-strong);
-      border-radius: var(--radius-lg); padding: 44px 24px; text-align: center; color: var(--text-sub);
+      border-radius: var(--radius-lg); padding: 40px 24px; text-align: center; color: var(--text-sub);
     }
 
-    /* 种子店网格 */
-    .seed-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
+    /* ================= 手动裂变模块 ================= */
+    .panel-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 18px 20px; box-shadow: var(--shadow-sm); margin-bottom: 16px;
+    }
+    .seed-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 20px; }
     .seed-card {
       background: var(--card); border: 1px solid var(--border);
       border-radius: var(--radius-lg); padding: 16px 18px; box-shadow: var(--shadow-sm);
-      display: flex; flex-direction: column; gap: 12px;
+      display: flex; flex-direction: column; gap: 11px;
     }
     .seed-card.stale { background: var(--warn-bg); border-color: var(--warn-border); }
+    .seed-foot {
+      padding-top: 10px; border-top: 1px solid rgba(0, 0, 0, 0.06);
+      display: flex; align-items: center; justify-content: space-between;
+    }
 
-    /* 二级子标签与表格 */
+    /* ================= 店铺管理（对齐图二布局） ================= */
     .subtab-bar {
       display: inline-flex; gap: 4px; background: var(--card); border: 1px solid var(--border);
       padding: 4px; border-radius: var(--radius-md); margin-bottom: 14px;
@@ -339,29 +313,41 @@
     .subview { display: none; }
     .subview.active { display: block; }
 
-    .control-strip {
-      background: #EDF4F1; border: 1px solid #CFE0DA; border-radius: var(--radius-lg);
-      padding: 13px 18px; display: flex; align-items: center; justify-content: space-between;
-      flex-wrap: wrap; gap: 12px; margin-bottom: 14px;
+    /* 每日过异常快捷筛选胶囊栏 */
+    .filter-pills {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 12px;
     }
+    .filter-chip-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .filter-chip {
+      padding: 6px 13px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: #FFFFFF; border: 1px solid var(--border-strong); color: var(--text-sub);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .filter-chip:hover { border-color: var(--brand); color: var(--brand); }
+    .filter-chip.active { background: var(--brand); border-color: var(--brand); color: #FFFFFF; }
+    .filter-chip.warn-chip.active { background: var(--warn-text); border-color: var(--warn-text); color: #FFFFFF; }
 
     .table-card {
       background: var(--card); border: 1px solid var(--border);
       border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow-x: auto;
     }
-    table { width: 100%; border-collapse: collapse; min-width: 780px; }
-    thead tr { background: #F8FAF9; border-bottom: 1px solid var(--border); }
-    th { text-align: left; padding: 11px 16px; font-size: 11.5px; font-weight: 600; color: var(--text-sub); }
-    td { padding: 10px 16px; border-bottom: 1px solid #EEF2F0; font-size: 12.5px; vertical-align: middle; }
+    table { width: 100%; border-collapse: collapse; min-width: 820px; }
+    thead tr { background: #FAFBFB; border-bottom: 1px solid var(--border); }
+    th { text-align: left; padding: 11px 16px; font-size: 11.5px; font-weight: 600; color: var(--text-muted); }
+    td { padding: 12px 16px; border-bottom: 1px solid #EEF2F0; font-size: 12.5px; vertical-align: middle; }
     tbody tr:last-child td { border-bottom: none; }
-    tbody tr.warn-row { background: #FFFDF5; }
+    tbody tr:hover { background: #FAFCFB; }
+    tbody tr.warn-row { background: #FFFDF6; }
 
-    .store-index {
-      font-family: Consolas, Monaco, monospace; font-weight: 700; color: var(--brand);
-      background: var(--brand-soft); padding: 2px 7px; border-radius: 5px; font-size: 11.5px;
+    .store-badge-box {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: var(--brand-soft); color: var(--brand);
+      font-weight: 700; font-size: 12px;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
+    .store-badge-box.warn { background: var(--warn-soft); color: var(--warn-text); }
 
-    /* 开关控件 */
     .switch-btn {
       width: 36px; height: 20px; border-radius: 999px; background: var(--brand);
       position: relative; display: inline-block; cursor: pointer; border: none; vertical-align: middle;
@@ -373,16 +359,37 @@
     .switch-btn.off { background: #CBD5D0; }
     .switch-btn.off::after { right: auto; left: 3px; }
 
-    .panel-card {
+    /* ================= 图一同款「扫描记录」卡片行样式 ================= */
+    .log-card-list {
       background: var(--card); border: 1px solid var(--border);
-      border-radius: var(--radius-lg); padding: 18px 20px; box-shadow: var(--shadow-sm); margin-bottom: 16px;
+      border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow: hidden;
     }
+    .log-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 14px 20px; border-bottom: 1px solid #EEF2F0;
+    }
+    .log-row:last-child { border-bottom: none; }
+    .log-row.failed { background: #FFFDF7; }
+    .log-left { display: flex; align-items: center; gap: 13px; }
+    .log-icon {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: var(--ok-bg); color: var(--ok-text);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 13px; flex-shrink: 0;
+    }
+    .log-icon.err { background: var(--warn-soft); color: var(--warn-text); }
+    .log-right {
+      display: flex; align-items: center; gap: 18px; font-size: 12.5px; color: var(--text-sub);
+    }
+    .log-metric strong { color: var(--text-main); font-size: 13.5px; margin-left: 3px; }
+    .log-metric.new-pos strong { color: var(--ok-text); }
+
     .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 18px; }
     .form-field { display: flex; flex-direction: column; gap: 6px; }
     .form-field.full { grid-column: 1 / -1; }
     .form-label { font-size: 12px; font-weight: 600; color: var(--text-sub); }
 
-    /* 弹窗 Modal */
+    /* Modal & Toast */
     .modal-mask {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
       display: none; align-items: center; justify-content: center; z-index: 100;
@@ -392,8 +399,6 @@
       background: #FFFFFF; border-radius: var(--radius-lg); width: 480px; max-width: 92vw;
       padding: 20px 22px; box-shadow: 0 12px 32px rgba(0,0,0,0.16);
     }
-
-    /* 顶部轻提示 */
     .toast {
       position: fixed; bottom: 22px; right: 22px; background: #182622; color: #FFFFFF;
       padding: 10px 16px; border-radius: 10px; font-size: 12.5px; z-index: 200;
@@ -409,19 +414,19 @@
 <body>
   <div id="toast" class="toast"></div>
 
-  <!-- 批量导入 / 添加店铺弹窗 -->
+  <!-- 批量导入弹窗 -->
   <div id="import-modal" class="modal-mask">
     <div class="modal-box">
-      <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 6px;">添加 / 批量导入卖家记号</h3>
+      <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 6px;">+ 添加 / 批量导入监控店铺</h3>
       <p style="font-size: 12px; color: var(--text-sub); margin-bottom: 12px;">
-        每行粘贴一个美国站 Seller ID（如 <span class="mono">A23HCQOZTO6SRY</span>）或亚马逊店铺链接：
+        每行输入一个美国站 Seller ID（如 <span class="mono">A23HCQOZTO6SRY</span>）或亚马逊店铺链接：
       </p>
       <textarea id="import-textarea" rows="7" style="width: 100%; margin-bottom: 14px;" placeholder="A23HCQOZTO6SRY&#10;A1XG5R9IHBZ60F"></textarea>
       <div style="display: flex; justify-content: space-between; align-items: center;">
-        <button class="btn btn-outline btn-sm" onclick="reloadSeedTxt()">重新同步 seller_ids.txt</button>
+        <button class="btn btn-outline btn-rect btn-sm" onclick="reloadSeedTxt()">重新同步 seller_ids.txt</button>
         <div style="display: flex; gap: 8px;">
-          <button class="btn btn-outline" onclick="closeImportModal()">取消</button>
-          <button class="btn btn-primary" onclick="submitImportStores(false)">确认导入</button>
+          <button class="btn btn-outline btn-rect" onclick="closeImportModal()">取消</button>
+          <button class="btn btn-primary btn-rect" onclick="submitImportStores()">确认添加</button>
         </div>
       </div>
     </div>
@@ -444,25 +449,30 @@
           </div>
         </div>
 
-        <div class="nav-group-label">监控工作台</div>
+        <div class="nav-group-label">工作台</div>
         <ul class="nav-list">
           <li class="nav-item active" data-target="view-arrivals" onclick="switchMainView('view-arrivals')">
             <span class="nav-item-left"><span>今日新品</span></span>
             <span id="nav-badge-today" class="nav-badge">0</span>
           </li>
-          <li class="nav-item" data-target="view-fission" onclick="switchMainView('view-fission')">
-            <span class="nav-item-left"><span>手动裂变</span></span>
-            <span id="nav-badge-seed" class="nav-badge">0</span>
-          </li>
           <li class="nav-item" data-target="view-stores" onclick="switchMainView('view-stores')">
             <span class="nav-item-left"><span>店铺管理</span></span>
             <span id="nav-badge-stores" class="nav-badge">0</span>
           </li>
+          <li class="nav-item" data-target="view-logs" onclick="switchMainView('view-logs')">
+            <span class="nav-item-left"><span>扫描记录</span></span>
+            <span id="nav-badge-logs" class="nav-badge">0</span>
+          </li>
+          <li class="nav-item" data-target="view-fission" onclick="switchMainView('view-fission')">
+            <span class="nav-item-left"><span>手动裂变</span></span>
+            <span id="nav-badge-seed" class="nav-badge">0</span>
+          </li>
         </ul>
       </div>
 
+      <!-- 图一左下角红框同款监控状态卡片（点击直达异常店铺筛选） -->
       <div class="sidebar-footer">
-        <div class="side-status-card">
+        <div class="side-status-card clickable" onclick="jumpToAbnormalStores()" title="点击查看需要关注的异常店铺">
           <div class="side-status-label">监控状态</div>
           <div class="side-status-row">
             <span class="dot-green"></span>
@@ -477,251 +487,285 @@
       </div>
     </aside>
 
-    <!-- ==================== 右侧主工作区 ==================== -->
-    <main class="main-area">
-      <div class="container">
-
-        <!-- 实时扫描进度横幅 -->
-        <div id="live-banner" class="live-banner">
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <span class="pulse-dot"></span>
-            <span id="live-banner-msg" style="font-weight: 600;">正在执行采集任务...</span>
-          </div>
-          <div style="display: flex; align-items: center; gap: 12px;">
-            <span id="live-banner-progress" class="mono" style="font-size: 12px; opacity: 0.9;"></span>
-            <button class="btn btn-danger btn-sm" onclick="stopScan()">停止扫描</button>
-          </div>
+    <!-- ==================== 右侧区域 ==================== -->
+    <div class="main-wrap">
+      <!-- 图一/图二同款全局右上角状态栏 -->
+      <header class="global-header">
+        <div>
+          <div id="header-date-label" class="header-date"></div>
+          <h1 id="header-page-title" class="header-title">今日新品</h1>
         </div>
+        <div class="header-right">
+          <div class="header-last-scan">
+            最近扫描
+            <strong id="last-scan-text">暂无记录</strong>
+          </div>
+          <span id="header-progress-pill" class="pill pill-muted">已停止 0/0</span>
+          <button id="btn-detail-enrich" class="btn btn-outline" style="display:none;" onclick="startScan('details_only')">补抓排名详情</button>
+          <button id="btn-continue-scan" class="btn btn-primary" onclick="startScan('unscanned_today')">↻ 继续扫描</button>
+        </div>
+      </header>
 
-        <!-- ==================== 模块 1：今日新品 ==================== -->
-        <section id="view-arrivals" class="view-panel active">
-          <div class="topbar">
-            <div>
-              <div id="header-date-label" class="topbar-date"></div>
-              <h1 class="topbar-title">今日新品</h1>
+      <main class="main-area">
+        <div class="container">
+
+          <!-- 实时运行进度横幅 -->
+          <div id="live-banner" class="live-banner">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span class="pulse-dot"></span>
+              <span id="live-banner-msg" style="font-weight: 600;">正在执行任务...</span>
             </div>
-            <div class="topbar-right">
-              <span class="scan-meta">最近扫描：<strong id="last-scan-text">暂无记录</strong></span>
-              <span id="auto-status-pill" class="pill pill-ok">● 自动巡检已开启</span>
-              <button id="btn-detail-enrich" class="btn btn-outline" style="display:none;" onclick="startScan('details_only')">补抓排名详情</button>
-              <button id="btn-manual-scan" class="btn btn-primary" onclick="startScan('unscanned_today')">手动触发扫描</button>
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <span id="live-banner-progress" class="mono" style="font-size: 12px; opacity: 0.92;"></span>
+              <button class="btn btn-danger btn-sm" onclick="stopScan()">停止任务</button>
             </div>
           </div>
 
-          <!-- 4 KPI -->
-          <div class="kpi-grid">
-            <div class="kpi-card highlight">
-              <div class="kpi-label">今天新增商品</div>
-              <div id="kpi-today-new" class="kpi-value">0</div>
-              <div id="kpi-today-stores" class="kpi-foot">来自 0 个监控店铺</div>
+          <!-- ==================== 视图 1：今日新品 ==================== -->
+          <section id="view-arrivals" class="view-panel active">
+            <div class="kpi-grid">
+              <div class="kpi-card highlight">
+                <div class="kpi-label">今天新增商品</div>
+                <div id="kpi-today-new" class="kpi-value">0</div>
+                <div id="kpi-today-stores" class="kpi-foot">来自 0 个监控店铺</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">监控店铺数</div>
+                <div id="kpi-total-stores" class="kpi-value">0</div>
+                <div id="kpi-baseline-info" class="kpi-foot">0 个已开启 · 0 个已建基准库</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">近七天新增</div>
+                <div id="kpi-7d-new" class="kpi-value">0</div>
+                <div class="kpi-foot">按自然日归档真实增量新品</div>
+              </div>
+              <div class="kpi-card clickable" onclick="jumpToAbnormalStores()" title="点击直达异常店铺列表">
+                <div class="kpi-label">异常店铺（每日必看）</div>
+                <div id="kpi-abnormal" class="kpi-value">0</div>
+                <div class="kpi-foot warn">⚠ 点击一键筛选查看异常店铺 →</div>
+              </div>
             </div>
-            <div class="kpi-card">
-              <div class="kpi-label">监控店铺数</div>
-              <div id="kpi-total-stores" class="kpi-value">0</div>
-              <div id="kpi-baseline-info" class="kpi-foot">0 个已开启 · 0 个已建基准库</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">近七天新增</div>
-              <div id="kpi-7d-new" class="kpi-value">0</div>
-              <div class="kpi-foot">按自然日归档真实增量新品</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">异常店铺</div>
-              <div id="kpi-abnormal" class="kpi-value">0</div>
-              <div id="kpi-abnormal-foot" class="kpi-foot warn">点击店铺管理核查</div>
-            </div>
-          </div>
 
-          <!-- 7 天日期条 -->
-          <div id="date-strip" class="date-strip"></div>
+            <div id="date-strip" class="date-strip"></div>
 
-          <!-- 列表工具栏 -->
-          <div class="list-toolbar">
-            <div>
-              <span id="arrivals-heading" class="section-heading">新增商品列表</span>
-              <span id="arrivals-page-info" class="page-info">共 0 件</span>
-            </div>
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <input id="search-input" type="text" placeholder="搜索标题、ASIN 或店铺" style="width: 220px;" oninput="debounceLoadArrivals()" />
-              <select id="store-filter" onchange="loadArrivals(1)" style="width: 180px;">
-                <option value="">全部监控店铺</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- 商品网格 -->
-          <div id="arrivals-container"></div>
-        </section>
-
-        <!-- ==================== 模块 2：手动裂变（一期保留种子池管理，裂变算法暂不启用） ==================== -->
-        <section id="view-fission" class="view-panel">
-          <div class="topbar">
-            <div>
-              <div class="topbar-date">种子店铺维护（裂变算法将于二期接入）</div>
-              <h1 class="topbar-title">手动裂变 / 种子店铺池</h1>
-            </div>
-            <div class="topbar-right">
-              <button class="btn btn-primary" disabled title="第一版暂不启用裂变算法">启动裂变（二期接入）</button>
-            </div>
-          </div>
-
-          <div class="panel-card">
-            <div style="display: flex; gap: 10px;">
-              <input id="seed-input" type="text" style="flex: 1;" placeholder="输入美国站店铺链接或 Seller ID 添加到种子池" />
-              <button class="btn btn-outline" onclick="addSeedStore()">添加种子店</button>
-            </div>
-            <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 8px;">
-              已建基准且超过 8 天无新 ASIN 的种子店卡片会自动标黄提醒。
-            </div>
-          </div>
-
-          <div id="seed-grid" class="seed-grid"></div>
-        </section>
-
-        <!-- ==================== 模块 3：店铺管理 ==================== -->
-        <section id="view-stores" class="view-panel">
-          <div class="topbar">
-            <div>
-              <div class="topbar-date">单窗口顺序采集与卖家记号库</div>
-              <h1 class="topbar-title">店铺管理</h1>
-            </div>
-            <div class="topbar-right">
-              <button class="btn btn-outline" onclick="openImportModal()">批量导入 / 添加店铺</button>
-            </div>
-          </div>
-
-          <div class="subtab-bar">
-            <div class="subtab-item active" data-sub="sub-monitor" onclick="switchStoreTab('sub-monitor')">监控列表</div>
-            <div class="subtab-item" data-sub="sub-logs" onclick="switchStoreTab('sub-logs')">扫描记录</div>
-            <div class="subtab-item" data-sub="sub-settings" onclick="switchStoreTab('sub-settings')">异常与基础设置</div>
-          </div>
-
-          <!-- 子标签 1：监控列表 -->
-          <div id="sub-monitor" class="subview active">
-            <div class="control-strip">
+            <div class="list-toolbar">
               <div>
-                <div style="font-weight: 700; color: var(--brand-dark);">单窗口极简采集控制面板</div>
-                <div style="font-size: 12px; color: var(--text-sub); margin-top: 2px;">
-                  店铺首次扫描仅建立 20 条 ASIN 历史基准底库（不产新品）；第二次扫描起自动提取新增 ASIN 并补抓排名与上架日期。
-                </div>
+                <div id="arrivals-heading" class="section-heading">新增上架商品</div>
+                <div id="arrivals-page-info" class="section-sub">共 0 件</div>
               </div>
               <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <span style="font-size: 12px; color: var(--text-sub);">编号范围</span>
-                <input id="range-start" type="number" value="1" min="1" style="width: 68px; text-align: center;" />
-                <span>至</span>
-                <input id="range-end" type="number" value="200" min="1" style="width: 68px; text-align: center;" />
-                <button class="btn btn-primary" onclick="startRangeScan()">扫描此范围</button>
-                <button class="btn btn-outline" onclick="openNextStore()">打开下一家</button>
+                <input id="search-input" type="text" placeholder="搜索标题、ASIN 或店铺" style="width: 220px;" oninput="debounceLoadArrivals()" />
+                <select id="store-filter" onchange="loadArrivals(1)" style="width: 185px;">
+                  <option value="">全部监控店铺</option>
+                </select>
               </div>
             </div>
 
-            <div class="table-card">
-              <table>
-                <thead>
-                  <tr>
-                    <th>编号 / 店铺名称与 Seller ID</th>
-                    <th>状态 / 基准</th>
-                    <th>最近扫描时间</th>
-                    <th>存量样本</th>
-                    <th style="text-align: right;">操作</th>
-                  </tr>
-                </thead>
-                <tbody id="stores-tbody"></tbody>
-              </table>
-            </div>
-          </div>
+            <div id="arrivals-container"></div>
+          </section>
 
-          <!-- 子标签 2：扫描记录 -->
-          <div id="sub-logs" class="subview">
-            <div class="table-card">
-              <table>
-                <thead>
-                  <tr>
-                    <th>扫描时间</th>
-                    <th>店铺 Seller ID</th>
-                    <th>任务类型</th>
-                    <th>扫描结果</th>
-                    <th>新增数量</th>
-                    <th>详情说明</th>
-                  </tr>
-                </thead>
-                <tbody id="logs-tbody"></tbody>
-              </table>
+          <!-- ==================== 视图 2：店铺管理（图二同款监控列表 + 每日过异常） ==================== -->
+          <section id="view-stores" class="view-panel">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+              <div class="subtab-bar" style="margin-bottom: 0;">
+                <div class="subtab-item active" data-sub="sub-monitor" onclick="switchStoreTab('sub-monitor')">监控列表</div>
+                <div class="subtab-item" data-sub="sub-settings" onclick="switchStoreTab('sub-settings')">异常看板与基础设置</div>
+              </div>
+              <button class="btn btn-primary" onclick="openImportModal()">+ 添加店铺 / 批量导入</button>
             </div>
-          </div>
 
-          <!-- 子标签 3：异常与基础设置 -->
-          <div id="sub-settings" class="subview">
+            <!-- 子标签 A：监控列表 -->
+            <div id="sub-monitor" class="subview active">
+              <!-- 图二同款「按固定编号选择范围」控制面板 -->
+              <div class="panel-card" style="margin-bottom: 14px;">
+                <div style="font-size: 14px; font-weight: 700; color: var(--text-main);">按固定编号选择范围</div>
+                <div style="font-size: 12px; color: var(--text-sub); margin-top: 3px; margin-bottom: 12px;">
+                  每次比较店铺 Newest Arrivals 排名前 20 的 ASIN。首次扫描自动建立基准底库，第二次扫描起筛出真新品。
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <div style="display: flex; flex-direction: column; gap: 3px;">
+                    <span style="font-size: 11px; color: var(--text-muted);">开始编号</span>
+                    <input id="range-start" type="number" value="1" min="1" style="width: 82px;" />
+                  </div>
+                  <span style="margin-top: 16px; color: var(--text-muted);">至</span>
+                  <div style="display: flex; flex-direction: column; gap: 3px;">
+                    <span style="font-size: 11px; color: var(--text-muted);">结束编号</span>
+                    <input id="range-end" type="number" value="142" min="1" style="width: 82px;" />
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 8px; margin-top: 16px; flex-wrap: wrap;">
+                    <button class="btn btn-outline btn-rect" onclick="selectAllRange()">选全部编号</button>
+                    <button class="btn btn-primary btn-rect" onclick="startRangeScan(true)">↻ 结束旧任务并扫描此范围</button>
+                    <button class="btn btn-outline btn-rect" onclick="openNextStore()">↗ 打开下一家</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 每日过异常筛选胶囊栏 -->
+              <div class="filter-pills">
+                <div class="filter-chip-group">
+                  <span class="filter-chip active" data-stfilter="all" onclick="setStoreFilter('all')">全部店铺 (<span id="cnt-all">0</span>)</span>
+                  <span class="filter-chip warn-chip" data-stfilter="abnormal" onclick="setStoreFilter('abnormal')">⚠ 状态异常 / 需关注 (<span id="cnt-abnormal">0</span>)</span>
+                  <span class="filter-chip" data-stfilter="normal" onclick="setStoreFilter('normal')">✓ 正常 (<span id="cnt-normal">0</span>)</span>
+                  <span class="filter-chip" data-stfilter="unscanned" onclick="setStoreFilter('unscanned')">今日未扫 (<span id="cnt-unscanned">0</span>)</span>
+                  <span class="filter-chip" data-stfilter="seed" onclick="setStoreFilter('seed')">★ 种子店 (<span id="cnt-seed">0</span>)</span>
+                </div>
+                <input id="store-kw-input" type="text" placeholder="搜索编号或 Seller ID..." style="width: 200px;" oninput="renderStoresTable()" />
+              </div>
+
+              <!-- 图二同款表格（状态红框清晰标记正常/异常） -->
+              <div class="table-card">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>编号 / 店铺</th>
+                      <th>状态</th>
+                      <th>最近扫描</th>
+                      <th>上次手动打开</th>
+                      <th>每日时间</th>
+                      <th style="text-align: right;">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="stores-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- 子标签 B：异常看板与基础设置 -->
+            <div id="sub-settings" class="subview">
+              <div class="panel-card">
+                <div style="font-size: 14.5px; font-weight: 700; margin-bottom: 4px;">异常店铺明细记录</div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">记录店铺失效 404、无在售商品、验证码拦截或记号异常</div>
+                <div id="anomalies-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+              </div>
+
+              <div class="panel-card">
+                <div style="font-size: 14.5px; font-weight: 700; margin-bottom: 4px;">基础参数配置</div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">单窗口采集防风控参数与预留接口设置</div>
+                <div class="form-grid">
+                  <div class="form-field">
+                    <label class="form-label">每日自动巡检开关</label>
+                    <select id="cfg-auto-enabled">
+                      <option value="1">开启（在采集时段内自动断点续扫）</option>
+                      <option value="0">暂停自动巡检（仅手动触发）</option>
+                    </select>
+                  </div>
+                  <div class="form-field">
+                    <label class="form-label">美国站锁定配送邮编</label>
+                    <input id="cfg-us-zip" type="text" value="10001" />
+                  </div>
+                  <div class="form-field">
+                    <label class="form-label">每日自动采集开始时间 (HH:MM)</label>
+                    <input id="cfg-win-start" type="text" value="09:00" />
+                  </div>
+                  <div class="form-field">
+                    <label class="form-label">每日自动采集结束时间 (HH:MM)</label>
+                    <input id="cfg-win-end" type="text" value="15:00" />
+                  </div>
+                  <div class="form-field">
+                    <label class="form-label">单店最小随机间隔（秒）</label>
+                    <input id="cfg-int-min" type="number" value="30" />
+                  </div>
+                  <div class="form-field">
+                    <label class="form-label">单店最大随机间隔（秒）</label>
+                    <input id="cfg-int-max" type="number" value="60" />
+                  </div>
+                  <div class="form-field">
+                    <label class="form-label">每扫满 N 家强制休息</label>
+                    <input id="cfg-rest-every" type="number" value="10" />
+                  </div>
+                  <div class="form-field">
+                    <label class="form-label">阶段休息时长（秒，180=3分钟）</label>
+                    <input id="cfg-rest-sec" type="number" value="180" />
+                  </div>
+                  <div class="form-field full">
+                    <label class="form-label">西柚洞察 API Key（后续「产品分析」前 5 竞品词库反查预留）</label>
+                    <input id="cfg-xiyou-key" type="text" placeholder="预留配置项：可提前保存" />
+                  </div>
+                </div>
+                <div style="margin-top: 16px; display: flex; justify-content: flex-end;">
+                  <button class="btn btn-primary btn-rect" onclick="saveSettings()">保存设置</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 视图 3：扫描记录（图一右侧红框同款卡片列表） ==================== -->
+          <section id="view-logs" class="view-panel">
+            <div style="margin-bottom: 14px;">
+              <div class="section-heading">扫描记录</div>
+              <div class="section-sub">每次扫描的结果、读取商品数、新增数与异常状态都保留在这里</div>
+            </div>
+            <div id="logs-card-list" class="log-card-list"></div>
+          </section>
+
+          <!-- ==================== 视图 4：手动裂变（3×3×5 裂变算法完整落地） ==================== -->
+          <section id="view-fission" class="view-panel">
             <div class="panel-card">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
                 <div>
-                  <div style="font-size: 14.5px; font-weight: 700;">异常店铺看板</div>
-                  <div style="font-size: 12px; color: var(--text-muted);">抓取失败、触发验证码挑战或卖家记号格式异常记录</div>
+                  <div style="font-size: 15px; font-weight: 700;">种子店铺裂变引擎（3 产品 × 前 5 ASIN 拓店）</div>
+                  <div style="font-size: 12px; color: var(--text-sub); margin-top: 2px;">
+                    自动扫描勾选种子店最新上架的 <strong>3 款产品</strong> → 每个标题在前台搜索前 <strong>5 个竞品 ASIN</strong> → 提取第三方卖家记号去重并自动加入监控池！
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-size: 12px; color: var(--text-sub);">每店取新品</span>
+                  <input id="fis-prod-cnt" type="number" value="3" min="1" max="10" style="width: 56px; text-align: center;" />
+                  <span style="font-size: 12px; color: var(--text-sub);">每词搜前</span>
+                  <input id="fis-asin-cnt" type="number" value="5" min="1" max="10" style="width: 56px; text-align: center;" />
+                  <button id="btn-start-fission" class="btn btn-primary" onclick="startFission()">⚡ 启动裂变</button>
                 </div>
               </div>
-              <div id="anomalies-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+
+              <div style="display: flex; gap: 10px;">
+                <input id="seed-input" type="text" style="flex: 1;" placeholder="输入优质美国站店铺链接或 Seller ID 添加为种子店（也可在监控列表点 ★ 设为种子）" />
+                <button class="btn btn-outline btn-rect" onclick="addSeedStore()">添加种子店</button>
+              </div>
+              <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 7px;">
+                超过 8 天无新 ASIN 的种子店卡片自动标黄提醒；裂变出的新卖家自动排除亚马逊自营、已有监控店及已删除黑名单。
+              </div>
             </div>
+
+            <div id="seed-grid" class="seed-grid"></div>
 
             <div class="panel-card">
-              <div style="margin-bottom: 14px;">
-                <div style="font-size: 14.5px; font-weight: 700;">基础参数配置</div>
-                <div style="font-size: 12px; color: var(--text-muted);">保存后立即对下一轮采集生效</div>
-              </div>
-              <div class="form-grid">
-                <div class="form-field">
-                  <label class="form-label">每日自动巡检开关</label>
-                  <select id="cfg-auto-enabled">
-                    <option value="1">开启（在采集时段内自动断点续扫）</option>
-                    <option value="0">暂停自动巡检（仅手动触发）</option>
-                  </select>
-                </div>
-                <div class="form-field">
-                  <label class="form-label">美国站锁定配送邮编</label>
-                  <input id="cfg-us-zip" type="text" value="10001" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label">每日自动采集开始时间 (HH:MM)</label>
-                  <input id="cfg-win-start" type="text" value="09:00" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label">每日自动采集结束时间 (HH:MM)</label>
-                  <input id="cfg-win-end" type="text" value="15:00" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label">单店最小随机间隔（秒）</label>
-                  <input id="cfg-int-min" type="number" value="30" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label">单店最大随机间隔（秒）</label>
-                  <input id="cfg-int-max" type="number" value="60" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label">每扫满 N 家强制休息</label>
-                  <input id="cfg-rest-every" type="number" value="10" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label">阶段休息时长（秒，180=3分钟）</label>
-                  <input id="cfg-rest-sec" type="number" value="180" />
-                </div>
-                <div class="form-field full">
-                  <label class="form-label">西柚洞察 API Key（二期「产品分析」前 5 竞品词库反查预留）</label>
-                  <input id="cfg-xiyou-key" type="text" placeholder="预留配置项：一期暂不调用，可提前保存" />
-                </div>
-              </div>
-              <div style="margin-top: 16px; display: flex; justify-content: flex-end;">
-                <button class="btn btn-primary" onclick="saveSettings()">保存设置</button>
+              <div style="font-size: 14.5px; font-weight: 700; margin-bottom: 4px;">裂变新发现卖家记录（已自动加入监控店铺池）</div>
+              <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">展示通过种子店标题搜索裂变抓取到的去重第三方卖家记号</div>
+              <div class="table-card" style="box-shadow: none;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>发现时间</th>
+                      <th>新卖家 Seller ID / 分配编号</th>
+                      <th>店铺名</th>
+                      <th>来源种子店</th>
+                      <th>媒介竞品 ASIN / 搜索源标题</th>
+                    </tr>
+                  </thead>
+                  <tbody id="fission-results-tbody"></tbody>
+                </table>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-      </div>
-    </main>
+        </div>
+      </main>
+    </div>
   </div>
 
   <script>
+    const VIEW_TITLES = {
+      'view-arrivals': '今日新品',
+      'view-stores': '店铺管理',
+      'view-logs': '扫描记录',
+      'view-fission': '手动裂变',
+    };
+
     let selectedDate = '';
+    let todayDateStr = '';
+    let windowStartStr = '09:00';
     let allStoresCache = [];
+    let currentStoreFilter = 'all';
     let manualCursorIdx = 0;
     let searchTimer = null;
 
@@ -730,12 +774,12 @@
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(window._toastT);
-      window._toastT = setTimeout(() => el.classList.remove('show'), 2600);
+      window._toastT = setTimeout(() => el.classList.remove('show'), 2800);
     }
 
     async function api(url, opts = {}) {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 8000);
+      const timer = setTimeout(() => ctrl.abort(), 10000);
       try {
         const res = await fetch(url, {
           headers: { 'Content-Type': 'application/json' },
@@ -743,94 +787,123 @@
           ...opts,
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data.detail || '请求失败');
-        }
+        if (!res.ok) throw new Error(data.detail || '请求失败');
         return data;
       } finally {
         clearTimeout(timer);
       }
     }
 
+    function formatShortTime(ts) {
+      if (!ts) return '—';
+      // "2026-12-06 17:11:46" -> "12月6日 17:11"
+      const m = ts.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/);
+      if (!m) return ts;
+      return `${parseInt(m[2], 10)}月${parseInt(m[3], 10)}日 ${m[4]}`;
+    }
+
     function switchMainView(viewId) {
       document.querySelectorAll('.view-panel').forEach(p => p.classList.toggle('active', p.id === viewId));
       document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.target === viewId));
-      if (viewId === 'view-fission') loadSeeds();
+      document.getElementById('header-page-title').textContent = VIEW_TITLES[viewId] || 'AMZ Watch';
       if (viewId === 'view-stores') {
         loadStores();
-        loadLogs();
         loadAnomalies();
         loadSettings();
+      } else if (viewId === 'view-logs') {
+        loadLogs();
+      } else if (viewId === 'view-fission') {
+        loadSeeds();
+        loadFissionResults();
       }
+    }
+
+    function jumpToAbnormalStores() {
+      switchMainView('view-stores');
+      switchStoreTab('sub-monitor');
+      setStoreFilter('abnormal');
     }
 
     function switchStoreTab(subId) {
       document.querySelectorAll('.subview').forEach(s => s.classList.toggle('active', s.id === subId));
       document.querySelectorAll('.subtab-item').forEach(t => t.classList.toggle('active', t.dataset.sub === subId));
-      if (subId === 'sub-logs') loadLogs();
       if (subId === 'sub-settings') { loadAnomalies(); loadSettings(); }
     }
 
     async function refreshDashboard() {
       try {
         const { overview, engine } = await api('/api/dashboard');
-        document.getElementById('header-date-label').textContent = `当前日期：${overview.today_date}`;
+        todayDateStr = overview.today_date;
+        windowStartStr = engine.window_start || '09:00';
+
+        document.getElementById('header-date-label').textContent = overview.today_date;
         document.getElementById('nav-badge-today').textContent = overview.today_new_count;
-        document.getElementById('nav-badge-seed').textContent = overview.seed_stores;
         document.getElementById('nav-badge-stores').textContent = overview.total_stores;
+        document.getElementById('nav-badge-seed').textContent = overview.seed_stores;
 
         document.getElementById('side-enabled-text').textContent = `${overview.enabled_stores} 个店铺运行中`;
         document.getElementById('side-warn-text').textContent = `${overview.abnormal_stores} 个需要关注`;
         document.getElementById('side-window-text').textContent =
           `每日 ${engine.window_start}–${engine.window_end} 自动采集`;
 
-        document.getElementById('last-scan-text').textContent = overview.last_scan_at || '尚未执行首次建库扫描';
+        document.getElementById('last-scan-text').textContent =
+          overview.last_scan_at ? formatShortTime(overview.last_scan_at) : '尚未扫描';
+
+        // 图一/图二右上角进度胶囊：已停止 13/142 或 采集中 14/142
+        const progPill = document.getElementById('header-progress-pill');
+        const scannedToday = overview.scanned_today_stores || 0;
+        const enabledTotal = overview.enabled_stores || 0;
+        if (engine.running) {
+          progPill.className = 'pill pill-ok';
+          progPill.textContent = engine.phase === 'fission'
+            ? `裂变运行中 ${engine.done_stores}/${engine.total_stores}`
+            : `采集中 ${scannedToday}/${enabledTotal}`;
+        } else {
+          progPill.className = 'pill pill-muted';
+          progPill.textContent = `已停止 ${scannedToday}/${enabledTotal}`;
+        }
+
         document.getElementById('kpi-today-new').textContent = overview.today_new_count;
         document.getElementById('kpi-today-stores').textContent = `来自 ${overview.today_source_stores} 个监控店铺`;
         document.getElementById('kpi-total-stores').textContent = overview.total_stores;
         document.getElementById('kpi-baseline-info').textContent =
-          `${overview.enabled_stores} 个启用 · ${overview.baseline_stores} 个已建基准库`;
+          `${overview.enabled_stores} 个已开启 · ${overview.baseline_stores} 个已建基准库`;
         document.getElementById('kpi-7d-new').textContent = overview.seven_day_new_count;
         document.getElementById('kpi-abnormal').textContent = overview.abnormal_stores;
 
         const detailBtn = document.getElementById('btn-detail-enrich');
         if (overview.pending_detail_count > 0 && !engine.running) {
           detailBtn.style.display = 'inline-flex';
-          detailBtn.textContent = `补抓排名详情 (${overview.pending_detail_count})`;
+          detailBtn.textContent = `补抓排名 (${overview.pending_detail_count})`;
         } else {
           detailBtn.style.display = 'none';
         }
 
-        const pill = document.getElementById('auto-status-pill');
-        if (engine.running) {
-          pill.className = 'pill pill-ok';
-          pill.textContent = '● 正在执行采集';
-        } else if (engine.auto_enabled) {
-          pill.className = 'pill pill-ok';
-          pill.textContent = `● 自动巡检开启 (${engine.window_start}-${engine.window_end})`;
-        } else {
-          pill.className = 'pill pill-muted';
-          pill.textContent = '○ 自动巡检已暂停';
-        }
-
         const banner = document.getElementById('live-banner');
-        const scanBtn = document.getElementById('btn-manual-scan');
+        const contBtn = document.getElementById('btn-continue-scan');
+        const fisBtn = document.getElementById('btn-start-fission');
         if (engine.running) {
           banner.classList.add('show');
           document.getElementById('live-banner-msg').textContent = engine.message;
-          document.getElementById('live-banner-progress').textContent =
-            engine.phase === 'enriching_details'
-              ? `详情进度 ${engine.done_details}/${engine.total_details}`
-              : `店铺进度 ${engine.done_stores}/${engine.total_stores} · 新增 ${engine.new_arrivals_found}`;
-          scanBtn.disabled = true;
+          if (engine.phase === 'fission') {
+            document.getElementById('live-banner-progress').textContent =
+              `种子进度 ${engine.done_stores}/${engine.total_stores} · 新增卖家 ${engine.new_arrivals_found} 家`;
+          } else if (engine.phase === 'enriching_details') {
+            document.getElementById('live-banner-progress').textContent =
+              `详情进度 ${engine.done_details}/${engine.total_details}`;
+          } else {
+            document.getElementById('live-banner-progress').textContent =
+              `本轮进度 ${engine.done_stores}/${engine.total_stores} · 新增商品 ${engine.new_arrivals_found}`;
+          }
+          contBtn.disabled = true;
+          if (fisBtn) fisBtn.disabled = true;
         } else {
           banner.classList.remove('show');
-          scanBtn.disabled = false;
+          contBtn.disabled = false;
+          if (fisBtn) fisBtn.disabled = false;
         }
 
-        if (!selectedDate) {
-          selectedDate = overview.today_date;
-        }
+        if (!selectedDate) selectedDate = overview.today_date;
         renderDateStrip(overview.date_strip);
       } catch (e) {
         console.error(e);
@@ -876,9 +949,9 @@
       if (!data.items.length) {
         container.innerHTML = `
           <div class="empty-state">
-            <div style="font-size: 15px; font-weight: 700; margin-bottom: 6px;">该日期暂无新增商品记录</div>
+            <div style="font-size: 15px; font-weight: 700; margin-bottom: 6px;">该日期暂无新增商品</div>
             <div style="font-size: 12.5px; color: var(--text-muted);">
-              说明：142 家初始店铺第 1 次扫描会建立历史基准底库（不产旧品），基准建好后再次扫描发现的新 ASIN 会自动归档到此处。
+              首次扫描店铺建立 20 条存量基准底库（可在「扫描记录」查看已读取数量）；第二次扫描起新上架的 ASIN 将自动归档到此处。
             </div>
           </div>`;
         return;
@@ -926,61 +999,131 @@
               </div>
             </div>
             <div class="reverse-zone">
-              <button class="btn btn-outline btn-sm" disabled title="二期接入：搜前5个ASIN并调用西柚洞察生成独立窗口分析报告">产品分析</button>
-              <div class="keyword-box">二期接入西柚前 5 竞品词库分析</div>
+              <button class="btn btn-outline btn-rect btn-sm" disabled title="后续接入西柚洞察前5竞品分析窗口">产品分析</button>
+              <div class="keyword-box">预留：搜前 5 竞品 ASIN 西柚词库分析</div>
             </div>
           </article>`;
       }).join('')}</div>`;
     }
 
+    /* ================= 店铺管理与每日异常快速筛选 ================= */
     async function loadStores() {
       const data = await api('/api/stores');
       allStoresCache = data.items || [];
-      document.getElementById('range-end').value = allStoresCache.length || 200;
 
-      // 同步更新新品页店铺下拉框
       const sel = document.getElementById('store-filter');
       const cur = sel.value;
       sel.innerHTML = `<option value="">全部监控店铺 (${allStoresCache.length})</option>` +
         allStoresCache.map(s => `<option value="${s.seller_id}">#${String(s.id).padStart(3, '0')} · ${s.seller_id}</option>`).join('');
       sel.value = cur;
 
-      const tbody = document.getElementById('stores-tbody');
-      tbody.innerHTML = allStoresCache.map(s => {
-        const seq = String(s.id).padStart(3, '0');
-        let pillHtml = '';
-        if (s.status === 'invalid') {
-          pillHtml = `<span class="pill pill-err">✕ 失效</span>`;
-        } else if (s.status === 'warning' || s.is_stale_8d) {
-          pillHtml = `<span class="pill pill-warn">⚠ ${s.is_stale_8d ? '8天无新品' : '需关注'}</span>`;
-        } else {
-          pillHtml = `<span class="pill pill-ok">● 正常</span>`;
+      updateStoreFilterCounts();
+      renderStoresTable();
+    }
+
+    function isStoreAbnormal(s) {
+      return s.status !== 'normal' || Boolean(s.is_stale_8d);
+    }
+
+    function updateStoreFilterCounts() {
+      const abn = allStoresCache.filter(isStoreAbnormal).length;
+      const norm = allStoresCache.filter(s => !isStoreAbnormal(s)).length;
+      const unscanned = allStoresCache.filter(s => s.enabled && s.last_scanned_date !== todayDateStr).length;
+      const seeds = allStoresCache.filter(s => s.is_seed).length;
+
+      document.getElementById('cnt-all').textContent = allStoresCache.length;
+      document.getElementById('cnt-abnormal').textContent = abn;
+      document.getElementById('cnt-normal').textContent = norm;
+      document.getElementById('cnt-unscanned').textContent = unscanned;
+      document.getElementById('cnt-seed').textContent = seeds;
+    }
+
+    function setStoreFilter(f) {
+      currentStoreFilter = f;
+      document.querySelectorAll('.filter-chip').forEach(c => {
+        c.classList.toggle('active', c.dataset.stfilter === f);
+      });
+      renderStoresTable();
+    }
+
+    function selectAllRange() {
+      document.getElementById('range-start').value = 1;
+      document.getElementById('range-end').value = allStoresCache.length ? allStoresCache[allStoresCache.length - 1].id : 200;
+    }
+
+    function renderStoresTable() {
+      const kw = (document.getElementById('store-kw-input').value || '').trim().toUpperCase();
+      const filtered = allStoresCache.filter(s => {
+        if (currentStoreFilter === 'abnormal' && !isStoreAbnormal(s)) return false;
+        if (currentStoreFilter === 'normal' && isStoreAbnormal(s)) return false;
+        if (currentStoreFilter === 'unscanned' && (!s.enabled || s.last_scanned_date === todayDateStr)) return false;
+        if (currentStoreFilter === 'seed' && !s.is_seed) return false;
+        if (kw) {
+          const idStr = String(s.id).padStart(3, '0');
+          if (!s.seller_id.toUpperCase().includes(kw) && !idStr.includes(kw) && !(s.name || '').toUpperCase().includes(kw)) {
+            return false;
+          }
         }
-        const baseBadge = s.baseline_ready
-          ? `<span class="pill pill-muted" style="margin-left:5px;">已建基准</span>`
-          : `<span class="pill pill-muted" style="margin-left:5px;">待建基准</span>`;
+        return true;
+      });
+
+      const tbody = document.getElementById('stores-tbody');
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text-muted);">当前筛选条件下没有店铺记录</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(s => {
+        const seq = String(s.id).padStart(3, '0');
+        const shortNum = String(s.id);
+        const abnormal = isStoreAbnormal(s);
+
+        // 图二红框同款状态胶囊标记
+        let statusHtml = '';
+        if (s.status === 'invalid') {
+          statusHtml = `<span class="pill pill-err">✕ 失效停用</span>`;
+        } else if (s.status === 'warning') {
+          statusHtml = `<span class="pill pill-warn">⚠ 异常需关注</span>`;
+        } else if (s.is_stale_8d) {
+          statusHtml = `<span class="pill pill-warn">⚠ 8天无新品</span>`;
+        } else {
+          statusHtml = `<span class="pill pill-ok">✓ 正常</span>`;
+        }
+
+        const noteHtml = s.status_note
+          ? `<div style="font-size:11px;color:var(--warn-text);margin-top:4px;max-width:240px;">${escapeHtml(s.status_note)}</div>`
+          : (s.baseline_ready ? `<div style="font-size:11px;color:var(--text-muted);margin-top:3px;">基准已建 (${s.product_count}件)</div>` : '');
 
         return `
-          <tr class="${s.status !== 'normal' ? 'warn-row' : ''}">
+          <tr class="${abnormal ? 'warn-row' : ''}">
             <td>
               <div style="display:flex;align-items:center;gap:10px;">
-                <span class="store-index">#${seq}</span>
+                <span class="mono" style="font-weight:700;color:var(--text-sub);font-size:11.5px;">#${seq}</span>
+                <span class="store-badge-box ${abnormal ? 'warn' : ''}">${shortNum.slice(0, 3)}</span>
                 <div>
-                  <div style="font-weight:600;">${escapeHtml(s.name)}</div>
+                  <div style="font-weight:700;color:var(--text-main);">
+                    ${escapeHtml(s.name || s.id)}
+                    ${s.is_seed ? '<span style="color:#D97706;margin-left:4px;" title="已在裂变种子池">★</span>' : ''}
+                  </div>
                   <div class="mono" style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(s.seller_id)}</div>
                 </div>
               </div>
             </td>
             <td>
-              ${pillHtml}${baseBadge}
-              ${s.status_note ? `<div style="font-size:11px;color:var(--warn-text);margin-top:3px;">${escapeHtml(s.status_note)}</div>` : ''}
+              ${statusHtml}
+              ${noteHtml}
             </td>
-            <td class="mono">${escapeHtml(s.last_scanned_at || '从未扫描')}</td>
-            <td>${s.product_count} 件</td>
+            <td style="color:var(--text-sub);">${formatShortTime(s.last_scanned_at)}</td>
+            <td style="color:var(--text-muted);">${formatShortTime(s.last_manual_open_at)}</td>
+            <td class="mono" style="color:var(--text-sub);">${escapeHtml(windowStartStr)}</td>
             <td style="text-align:right;">
               <div style="display:inline-flex;align-items:center;gap:6px;">
-                <button class="btn btn-outline btn-sm" onclick="scanSingleStore(${s.id})">单独扫描</button>
-                <button class="btn btn-outline btn-sm" onclick="openStore(${s.id})">打开店铺</button>
+                ${s.status !== 'normal' ? `<button class="btn btn-warn btn-sm" onclick="restoreStore(${s.id})">恢复正常</button>` : ''}
+                <button class="btn btn-outline btn-sm" onclick="scanSingleStore(${s.id})">↻ 单独扫描</button>
+                <button class="btn btn-outline btn-sm" onclick="openStore(${s.id})">↗ 打开店铺</button>
+                <button class="btn btn-outline btn-sm" onclick="toggleSeedFlag(${s.id}, ${!s.is_seed})" title="${s.is_seed ? '移出种子池' : '加入裂变种子池'}">
+                  ${s.is_seed ? '★ 已是种子' : '☆ 设为种子'}
+                </button>
                 <button class="switch-btn ${s.enabled ? '' : 'off'}" onclick="toggleStore(${s.id}, ${!s.enabled})" title="启用/停用"></button>
                 <button class="btn btn-danger btn-sm" onclick="removeStore(${s.id})">删除</button>
               </div>
@@ -989,41 +1132,122 @@
       }).join('');
     }
 
+    /* ================= 图一同款「扫描记录」列表 ================= */
+    async function loadLogs() {
+      const data = await api('/api/logs?limit=100');
+      const items = data.items || [];
+      document.getElementById('nav-badge-logs').textContent = items.length;
+      const box = document.getElementById('logs-card-list');
+
+      if (!items.length) {
+        box.innerHTML = `<div style="padding:36px;text-align:center;color:var(--text-muted);">暂无扫描记录</div>`;
+        return;
+      }
+
+      box.innerHTML = items.map(l => {
+        const isFail = l.result_type === 'failed';
+        const statusPill = isFail
+          ? `<span class="pill pill-warn">⚠ 异常</span>`
+          : `<span class="pill pill-ok">✓ 正常</span>`;
+        const iconHtml = isFail
+          ? `<div class="log-icon err">!</div>`
+          : `<div class="log-icon">✓</div>`;
+
+        return `
+          <div class="log-row ${isFail ? 'failed' : ''}">
+            <div class="log-left">
+              ${iconHtml}
+              <div>
+                <div style="font-weight:700;font-size:13.5px;color:var(--text-main);">
+                  ${l.store_seq || '—'} <span class="mono" style="font-weight:500;color:var(--text-muted);font-size:12px;margin-left:6px;">${escapeHtml(l.seller_id)}</span>
+                </div>
+                <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">
+                  ${formatShortTime(l.scanned_at)} · ${escapeHtml(l.message || '')}
+                </div>
+              </div>
+            </div>
+            <div class="log-right">
+              <span class="log-metric">读取 <strong>${l.total_found || 0}</strong></span>
+              <span class="log-metric ${l.new_count > 0 ? 'new-pos' : ''}">新增 <strong>${l.new_count || 0}</strong></span>
+              ${statusPill}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    /* ================= 手动裂变（种子池 + 裂变结果列表） ================= */
     async function loadSeeds() {
       const data = await api('/api/stores?only_seeds=true');
       const box = document.getElementById('seed-grid');
       if (!data.items.length) {
-        box.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">暂无种子店铺，可在上方输入 Seller ID 添加。</div>`;
+        box.innerHTML = `
+          <div class="empty-state" style="grid-column:1/-1;padding:28px;">
+            当前种子池为空：你可以在上方输入优质 Seller ID 添加，或者去「店铺管理 -> 监控列表」挑好店点 <strong>☆ 设为种子</strong>！
+          </div>`;
         return;
       }
       box.innerHTML = data.items.map(s => `
         <div class="seed-card ${s.is_stale_8d ? 'stale' : ''}">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span class="mono" style="font-size:16px;font-weight:700;">${escapeHtml(s.seller_id)}</span>
+            <div>
+              <span class="mono" style="font-size:16px;font-weight:700;">${escapeHtml(s.seller_id)}</span>
+              <span style="font-size:11.5px;color:var(--text-muted);margin-left:6px;">#${String(s.id).padStart(3, '0')}</span>
+            </div>
             <span class="pill ${s.is_stale_8d ? 'pill-warn' : 'pill-ok'}">
               ${s.is_stale_8d ? '种子店 · 8天无新品' : '种子店 · 活跃'}
             </span>
           </div>
           <div style="font-size:12px;color:var(--text-sub);">
-            监控商品数：<strong>${s.product_count}</strong> · 最后扫描：<span class="mono">${escapeHtml(s.last_scanned_at || '未扫描')}</span>
+            当前记录商品：<strong>${s.product_count} 件</strong> · 最后扫描：<span>${formatShortTime(s.last_scanned_at)}</span>
           </div>
-          <div style="display:flex;justify-content:flex-end;">
-            <button class="btn btn-danger btn-sm" onclick="removeStore(${s.id}, true)">删除</button>
+          <div class="seed-foot">
+            <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-weight:600;color:var(--brand-dark);">
+              <input type="checkbox" ${s.fission_checked ? 'checked' : ''} onchange="toggleFissionCheck(${s.id}, this.checked)" style="width:15px;height:15px;accent-color:var(--brand);" />
+              <span>参与裂变</span>
+            </label>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-outline btn-sm" onclick="openStore(${s.id})">打开店铺</button>
+              <button class="btn btn-danger btn-sm" onclick="toggleSeedFlag(${s.id}, false, true)">移出种子池</button>
+            </div>
           </div>
         </div>
       `).join('');
     }
 
+    async function loadFissionResults() {
+      const data = await api('/api/fission/results?limit=80');
+      const tbody = document.getElementById('fission-results-tbody');
+      if (!data.items.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:28px;color:var(--text-muted);">尚未执行过裂变，添加并勾选种子店后点击右上角「⚡ 启动裂变」即可开始拓店</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = data.items.map(r => `
+        <tr>
+          <td>${formatShortTime(r.discovered_at)}</td>
+          <td>
+            <span class="mono" style="font-weight:700;color:var(--brand-dark);">${escapeHtml(r.discovered_seller_id)}</span>
+            <span class="pill pill-ok" style="margin-left:6px;">已入库 #${String(r.new_store_seq).padStart(3, '0')}</span>
+          </td>
+          <td>${escapeHtml(r.merchant_name || '—')}</td>
+          <td class="mono">${escapeHtml(r.seed_seller_id)}</td>
+          <td style="max-width:340px;">
+            <a class="mono" href="https://www.amazon.com/dp/${encodeURIComponent(r.via_asin)}" target="_blank" style="color:var(--brand);font-weight:600;">${escapeHtml(r.via_asin)}</a>
+            <div style="font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.via_product_title)}</div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
     async function addSeedStore() {
       const val = document.getElementById('seed-input').value.trim();
-      if (!val) return;
+      if (!val) return showToast('请输入种子店 Seller ID 或链接');
       try {
-        const res = await api('/api/stores/import', {
+        await api('/api/stores/import', {
           method: 'POST',
           body: JSON.stringify({ raw_text: val, is_seed: true }),
         });
         document.getElementById('seed-input').value = '';
-        showToast(`已添加到种子池（新增 ${res.added}）`);
+        showToast('已加入种子店铺池');
         loadSeeds();
         refreshDashboard();
       } catch (e) {
@@ -1031,53 +1255,69 @@
       }
     }
 
-    async function loadLogs() {
-      const data = await api('/api/logs');
-      const tbody = document.getElementById('logs-tbody');
-      if (!data.items.length) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:28px;">暂无扫描日志</td></tr>`;
-        return;
-      }
-      const badgeMap = {
-        baseline: '<span class="pill pill-muted">首次建基准</span>',
-        success_new: '<span class="pill pill-ok">成功有新品</span>',
-        success_none: '<span class="pill pill-muted">成功无新品</span>',
-        failed: '<span class="pill pill-err">失败</span>',
-      };
-      tbody.innerHTML = data.items.map(l => `
-        <tr>
-          <td class="mono">${escapeHtml(l.scanned_at)}</td>
-          <td class="mono">#${String(l.store_seq).padStart(3, '0')} · ${escapeHtml(l.seller_id)}</td>
-          <td>${l.task_type === 'auto' ? '自动' : '手动'}</td>
-          <td>${badgeMap[l.result_type] || l.result_type}</td>
-          <td><strong style="color:${l.new_count > 0 ? 'var(--ok-text)' : 'inherit'};">${l.new_count > 0 ? '+' + l.new_count : '0'}</strong></td>
-          <td style="color:var(--text-sub);">${escapeHtml(l.message)}</td>
-        </tr>
-      `).join('');
+    async function toggleSeedFlag(storeId, isSeed, reloadSeedView = false) {
+      await api(`/api/stores/${storeId}/seed`, {
+        method: 'POST',
+        body: JSON.stringify({ is_seed: isSeed }),
+      });
+      showToast(isSeed ? '已设为裂变种子店' : '已移出种子池');
+      if (reloadSeedView) loadSeeds(); else loadStores();
+      refreshDashboard();
     }
 
+    async function toggleFissionCheck(storeId, checked) {
+      await api(`/api/stores/${storeId}/fission-check`, {
+        method: 'POST',
+        body: JSON.stringify({ checked }),
+      });
+    }
+
+    async function startFission() {
+      const pCnt = parseInt(document.getElementById('fis-prod-cnt').value || '3', 10);
+      const aCnt = parseInt(document.getElementById('fis-asin-cnt').value || '5', 10);
+      try {
+        const res = await api('/api/fission/start', {
+          method: 'POST',
+          body: JSON.stringify({ products_per_seed: pCnt, asins_per_product: aCnt }),
+        });
+        showToast(`已启动裂变任务（共 ${res.seed_count} 家种子店）`);
+        refreshDashboard();
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    /* ================= 异常与设置、扫描控制 ================= */
     async function loadAnomalies() {
       const data = await api('/api/anomalies');
       const box = document.getElementById('anomalies-list');
       if (!data.items.length) {
-        box.innerHTML = `<div style="color:var(--text-muted);font-size:12.5px;padding:10px 0;">当前无未处理异常店铺 🎉</div>`;
+        box.innerHTML = `<div style="color:var(--text-muted);font-size:12.5px;padding:8px 0;">当前没有未处理的异常记录 🎉</div>`;
         return;
       }
       box.innerHTML = data.items.map(a => `
         <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:10px;background:var(--warn-bg);border:1px solid var(--warn-border);">
           <div>
             <div><strong class="mono">#${String(a.store_seq).padStart(3, '0')} · ${escapeHtml(a.seller_id)}</strong> <span class="pill pill-warn" style="margin-left:6px;">${escapeHtml(a.anomaly_type)}</span></div>
-            <div style="font-size:12px;color:var(--text-sub);margin-top:3px;">${escapeHtml(a.occurred_at)} · ${escapeHtml(a.detail)}</div>
+            <div style="font-size:12px;color:var(--text-sub);margin-top:3px;">${formatShortTime(a.occurred_at)} · ${escapeHtml(a.detail)}</div>
           </div>
-          <button class="btn btn-outline btn-sm" onclick="resolveAnomaly(${a.id})">标记已处理</button>
+          <button class="btn btn-outline btn-sm" onclick="resolveAnomaly(${a.id})">标记已核查</button>
         </div>
       `).join('');
     }
 
     async function resolveAnomaly(id) {
       await api(`/api/anomalies/${id}/resolve`, { method: 'POST' });
-      showToast('已标记处理');
+      showToast('已标记核查并恢复正常');
       loadAnomalies();
+      loadStores();
+      refreshDashboard();
+    }
+
+    async function restoreStore(storeId) {
+      await api(`/api/stores/${storeId}/restore`, { method: 'POST' });
+      showToast('店铺已恢复正常并重新启用');
+      loadStores();
       refreshDashboard();
     }
 
@@ -1114,22 +1354,22 @@
     async function startScan(mode) {
       try {
         const res = await api('/api/scan/start', { method: 'POST', body: JSON.stringify({ mode }) });
-        showToast(res.message || `已启动单窗口采集（目标 ${res.count} 项）`);
+        showToast(res.message || `已继续启动扫描（待扫 ${res.count} 家店铺）`);
         refreshDashboard();
       } catch (e) {
         showToast(e.message);
       }
     }
 
-    async function startRangeScan() {
+    async function startRangeScan(forceRestart = false) {
       const s = parseInt(document.getElementById('range-start').value || '1', 10);
       const e = parseInt(document.getElementById('range-end').value || '200', 10);
       try {
         const res = await api('/api/scan/start', {
           method: 'POST',
-          body: JSON.stringify({ mode: 'range', start_id: s, end_id: e }),
+          body: JSON.stringify({ mode: 'range', start_id: s, end_id: e, force_restart: forceRestart }),
         });
-        showToast(`已启动编号 #${s}–#${e} 范围扫描（共 ${res.count} 家启用店铺）`);
+        showToast(`已启动编号 #${s}–#${e} 扫描（共 ${res.count} 家启用店铺）`);
         refreshDashboard();
       } catch (err) {
         showToast(err.message);
@@ -1140,9 +1380,9 @@
       try {
         await api('/api/scan/start', {
           method: 'POST',
-          body: JSON.stringify({ mode: 'single', store_id: storeId }),
+          body: JSON.stringify({ mode: 'single', store_id: storeId, force_restart: false }),
         });
-        showToast(`已触发店铺 #${storeId} 单独扫描`);
+        showToast(`已启动店铺 #${storeId} 单独扫描`);
         refreshDashboard();
       } catch (e) {
         showToast(e.message);
@@ -1151,7 +1391,7 @@
 
     async function stopScan() {
       await api('/api/scan/stop', { method: 'POST' });
-      showToast('正在安全停止当前采集任务...');
+      showToast('正在停止当前任务...');
       refreshDashboard();
     }
 
@@ -1187,24 +1427,24 @@
       refreshDashboard();
     }
 
-    async function removeStore(storeId, fromSeed = false) {
-      if (!confirm('确认删除该店铺吗？（删除后不会再被自动导入）')) return;
+    async function removeStore(storeId) {
+      if (!confirm('确认删除该店铺吗？（删除后将加入排除名单，裂变不会再重复抓取）')) return;
       await api(`/api/stores/${storeId}`, { method: 'DELETE' });
-      showToast('店铺已移除');
-      if (fromSeed) loadSeeds(); else loadStores();
+      showToast('店铺已删除');
+      loadStores();
       refreshDashboard();
     }
 
     function openImportModal() { document.getElementById('import-modal').classList.add('show'); }
     function closeImportModal() { document.getElementById('import-modal').classList.remove('show'); }
 
-    async function submitImportStores(isSeed = false) {
+    async function submitImportStores() {
       const txt = document.getElementById('import-textarea').value.trim();
-      if (!txt) return showToast('请先粘贴卖家记号');
+      if (!txt) return showToast('请先输入卖家记号');
       try {
         const res = await api('/api/stores/import', {
           method: 'POST',
-          body: JSON.stringify({ raw_text: txt, is_seed: isSeed }),
+          body: JSON.stringify({ raw_text: txt, is_seed: false }),
         });
         document.getElementById('import-textarea').value = '';
         closeImportModal();
@@ -1237,6 +1477,7 @@
     (async function init() {
       await refreshDashboard();
       await loadStores();
+      await loadLogs();
       await loadArrivals(1);
       setInterval(async () => {
         if (_pollingBusy) return;
@@ -1245,9 +1486,14 @@
           const wasRunning = document.getElementById('live-banner').classList.contains('show');
           await refreshDashboard();
           const isRunning = document.getElementById('live-banner').classList.contains('show');
-          if (wasRunning && !isRunning) {
-            await loadArrivals(1);
-            await loadStores();
+          if (isRunning || (wasRunning && !isRunning)) {
+            const activeView = document.querySelector('.view-panel.active')?.id;
+            if (activeView === 'view-logs') await loadLogs();
+            if (activeView === 'view-fission') await loadFissionResults();
+            if (wasRunning && !isRunning) {
+              await loadStores();
+              await loadArrivals(1);
+            }
           }
         } finally {
           _pollingBusy = false;

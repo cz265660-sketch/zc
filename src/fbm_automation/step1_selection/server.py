@@ -88,11 +88,25 @@ class ToggleStoreReq(BaseModel):
     enabled: bool
 
 
+class SeedFlagReq(BaseModel):
+    is_seed: bool
+
+
+class FissionCheckReq(BaseModel):
+    checked: bool
+
+
 class StartScanReq(BaseModel):
     mode: str = "unscanned_today"  # unscanned_today | all_enabled | range | single | details_only
     start_id: int | None = None
     end_id: int | None = None
     store_id: int | None = None
+    force_restart: bool = False
+
+
+class StartFissionReq(BaseModel):
+    products_per_seed: int = 3
+    asins_per_product: int = 5
 
 
 class UpdateSettingsReq(BaseModel):
@@ -178,6 +192,30 @@ def api_toggle_store(store_id: int, req: ToggleStoreReq) -> dict[str, Any]:
     return {"ok": True}
 
 
+@app.post("/api/stores/{store_id}/seed")
+def api_set_store_seed(store_id: int, req: SeedFlagReq) -> dict[str, Any]:
+    ok = db.set_store_seed(store_id, req.is_seed)
+    if not ok:
+        raise HTTPException(status_code=404, detail="店铺不存在")
+    return {"ok": True}
+
+
+@app.post("/api/stores/{store_id}/fission-check")
+def api_set_fission_check(store_id: int, req: FissionCheckReq) -> dict[str, Any]:
+    ok = db.set_fission_checked(store_id, req.checked)
+    if not ok:
+        raise HTTPException(status_code=404, detail="店铺不存在")
+    return {"ok": True}
+
+
+@app.post("/api/stores/{store_id}/restore")
+def api_restore_store(store_id: int) -> dict[str, Any]:
+    ok = db.restore_store_normal(store_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="店铺不存在")
+    return {"ok": True}
+
+
 @app.delete("/api/stores/{store_id}")
 def api_delete_store(store_id: int) -> dict[str, Any]:
     ok = db.delete_store(store_id)
@@ -197,8 +235,8 @@ async def api_open_store(store_id: int) -> dict[str, Any]:
 
 @app.post("/api/scan/start")
 async def api_start_scan(req: StartScanReq) -> dict[str, Any]:
-    if engine.get_status()["running"]:
-        raise HTTPException(status_code=409, detail="当前已有采集任务正在运行中")
+    if engine.get_status()["running"] and not req.force_restart:
+        raise HTTPException(status_code=409, detail="当前已有任务正在运行中（如需强行切换请点停止或使用结束旧任务并扫描）")
 
     if req.mode == "details_only":
         started = engine.trigger_detail_enrichment_only()
@@ -238,8 +276,38 @@ async def api_start_scan(req: StartScanReq) -> dict[str, Any]:
     if not stores:
         raise HTTPException(status_code=400, detail="所选范围内没有已启用的店铺")
 
-    started = engine.trigger_store_scan(stores=stores, task_type="manual", run_tier2_after=True)
+    if req.force_restart:
+        started = await engine.force_start_store_scan(
+            stores=stores, task_type="manual", run_tier2_after=True
+        )
+    else:
+        started = engine.trigger_store_scan(
+            stores=stores, task_type="manual", run_tier2_after=True
+        )
     return {"ok": started, "count": len(stores)}
+
+
+@app.post("/api/fission/start")
+async def api_start_fission(req: StartFissionReq) -> dict[str, Any]:
+    if engine.get_status()["running"]:
+        raise HTTPException(status_code=409, detail="当前单窗口正在执行其他任务，请先停止后再启动裂变")
+    seeds = db.get_participating_seed_stores()
+    if not seeds:
+        raise HTTPException(status_code=400, detail="请先添加种子店铺并勾选「参与裂变」")
+
+    p_cnt = max(1, min(10, req.products_per_seed))
+    a_cnt = max(1, min(10, req.asins_per_product))
+    started = engine.trigger_fission(
+        seed_stores=seeds,
+        products_per_seed=p_cnt,
+        asins_per_product=a_cnt,
+    )
+    return {"ok": started, "seed_count": len(seeds)}
+
+
+@app.get("/api/fission/results")
+def api_fission_results(limit: int = Query(default=80, ge=1, le=300)) -> dict[str, Any]:
+    return {"items": db.list_fission_results(limit=limit)}
 
 
 @app.post("/api/scan/stop")

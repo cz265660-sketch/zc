@@ -1,0 +1,40 @@
+# Python & Virtual Environment
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+ENV/
+
+# Environment variables & Secrets
+.env
+.env.*
+!.env.example
+
+# Local runtime data (keep .gitkeep only)
+data/db/*
+!data/db/.gitkeep
+data/raw/*
+!data/raw/.gitkeep
+data/images/*
+!data/images/.gitkeep
+data/exports/*
+!data/exports/.gitkeep
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs & Temp files
+logs/
+*.log
+~$*.xlsx
+~$*.xls
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

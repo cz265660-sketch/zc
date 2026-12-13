@@ -577,10 +577,10 @@ class ScanEngine:
             self._stop_event.clear()
             settings = self.db.get_settings()
             top_n = max(1, min(48, int(settings.get("top_n_per_store", "20") or 20)))
-            min_sec = max(5, int(settings.get("interval_min_sec", "30") or 30))
-            max_sec = max(min_sec, int(settings.get("interval_max_sec", "60") or 60))
+            min_sec = max(5, int(settings.get("interval_min_sec", "15") or 15))
+            max_sec = max(min_sec, int(settings.get("interval_max_sec", "35") or 35))
             rest_every = max(1, int(settings.get("rest_every_n_stores", "10") or 10))
-            rest_sec = max(10, int(settings.get("rest_duration_sec", "180") or 180))
+            rest_sec = max(10, int(settings.get("rest_duration_sec", "120") or 120))
             us_zip = settings.get("us_zip_code", "10001") or "10001"
             detail_limit = max(1, int(settings.get("detail_daily_limit", "150") or 150))
 
@@ -672,8 +672,13 @@ class ScanEngine:
 
                     self.state["done_stores"] = idx
 
-                    # 若还有下一家店铺，执行防风控节流间隔
+                    # 若还有下一家店铺，执行防风控节流间隔（实时读取最新 settings 配置）
                     if idx < len(stores) and not self._stop_event.is_set():
+                        live_cfg = self.db.get_settings()
+                        min_sec = max(5, int(live_cfg.get("interval_min_sec", "15") or 15))
+                        max_sec = max(min_sec, int(live_cfg.get("interval_max_sec", "35") or 35))
+                        rest_every = max(1, int(live_cfg.get("rest_every_n_stores", "10") or 10))
+                        rest_sec = max(10, int(live_cfg.get("rest_duration_sec", "120") or 120))
                         if idx % rest_every == 0:
                             self.state["phase"] = "resting"
                             keep_going = await self._interruptible_sleep(
@@ -691,6 +696,8 @@ class ScanEngine:
 
                 # ---------------- 第二层：对「今日新品」补抓 /dp/{ASIN} 详情页 ----------------
                 if run_tier2_after and not captcha_halted and not self._stop_event.is_set():
+                    live_cfg = self.db.get_settings()
+                    detail_limit = max(1, int(live_cfg.get("detail_daily_limit", "150") or 150))
                     pending = self.db.get_pending_detail_arrivals(limit=detail_limit)
                     self.state["total_details"] = len(pending)
                     self.state["done_details"] = 0
@@ -735,8 +742,11 @@ class ScanEngine:
 
                         self.state["done_details"] = d_idx
                         if d_idx < len(pending) and not self._stop_event.is_set():
+                            cur_cfg = self.db.get_settings()
+                            d_min = max(2, int(cur_cfg.get("detail_interval_min_sec", "8") or 8))
+                            d_max = max(d_min, int(cur_cfg.get("detail_interval_max_sec", "17") or 17))
                             keep_going = await self._interruptible_sleep(
-                                random.uniform(15, 28),
+                                random.uniform(d_min, d_max),
                                 f"已完成 /dp/{asin}，详情页防风控间隔",
                             )
                             if not keep_going:

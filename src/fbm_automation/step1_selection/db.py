@@ -19,10 +19,12 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "auto_enabled": "1",
     "window_start": "09:00",
     "window_end": "15:00",
-    "interval_min_sec": "30",
-    "interval_max_sec": "60",
+    "interval_min_sec": "15",
+    "interval_max_sec": "35",
     "rest_every_n_stores": "10",
-    "rest_duration_sec": "180",
+    "rest_duration_sec": "120",
+    "detail_interval_min_sec": "8",
+    "detail_interval_max_sec": "17",
     "top_n_per_store": "20",
     "stale_days_threshold": "8",
     "us_zip_code": "10001",
@@ -31,6 +33,22 @@ DEFAULT_SETTINGS: dict[str, str] = {
 }
 
 SELLER_ID_RE = re.compile(r"\b(A[A-Z0-9]{7,20})\b")
+
+
+def _parse_price_num(raw: Any) -> float | None:
+    """从 '$19.99' 等价格文本中提取浮点数，供基准库区间筛选。"""
+    if raw is None:
+        return None
+    s = str(raw).strip()
+    if not s:
+        return None
+    m = re.search(r"(\d[\d,]*(?:\.\d+)?)", s)
+    if not m:
+        return None
+    try:
+        return float(m.group(1).replace(",", ""))
+    except ValueError:
+        return None
 
 
 def now_local_str() -> str:
@@ -73,6 +91,7 @@ class WatchDatabase:
     def _connect(self):
         conn = sqlite3.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
+        conn.create_function("parse_usd", 1, _parse_price_num)
         conn.execute("PRAGMA synchronous=NORMAL;")
         conn.execute("PRAGMA busy_timeout=15000;")
         try:
@@ -203,6 +222,10 @@ class WatchDatabase:
                 conn.execute(
                     "ALTER TABLE stores ADD COLUMN fission_checked INTEGER NOT NULL DEFAULT 1"
                 )
+            if "first_scan_top_new" not in existing_cols:
+                conn.execute(
+                    "ALTER TABLE stores ADD COLUMN first_scan_top_new INTEGER NOT NULL DEFAULT 0"
+                )
             seen_cols = {
                 r["name"] for r in conn.execute("PRAGMA table_info(seen_asins)").fetchall()
             }
@@ -211,9 +234,56 @@ class WatchDatabase:
                     conn.execute(
                         f"ALTER TABLE seen_asins ADD COLUMN {col_name} TEXT NOT NULL DEFAULT ''"
                     )
+            conn.executescript(
+                """
+                CREATE INDEX IF NOT EXISTS idx_seen_asins_seller_date
+                    ON seen_asins(first_seller_id, first_seen_date DESC);
+                CREATE INDEX IF NOT EXISTS idx_seen_asins_date
+                    ON seen_asins(first_seen_date DESC, first_seen_at DESC);
+                """
+            )
+            # 从 new_arrivals 无损回填历史增量新品在 seen_asins 中缺失的标题/主图/价格
+            conn.execute(
+                """
+                UPDATE seen_asins
+                SET
+                    title = COALESCE(
+                        (SELECT na.title FROM new_arrivals na WHERE na.asin = seen_asins.asin AND na.title != ''),
+                        title
+                    ),
+                    image_url = COALESCE(
+                        (SELECT na.image_url FROM new_arrivals na WHERE na.asin = seen_asins.asin AND na.image_url != ''),
+                        image_url
+                    ),
+                    price = COALESCE(
+                        (SELECT na.price FROM new_arrivals na WHERE na.asin = seen_asins.asin AND na.price != ''),
+                        price
+                    )
+                WHERE title = '' OR image_url = '' OR price = ''
+                """
+            )
 
     def _init_default_settings(self) -> None:
         with self._connect() as conn:
+            existing = {
+                r["key"]: r["value"]
+                for r in conn.execute("SELECT key, value FROM settings").fetchall()
+            }
+            # 首次升级到提速版防风控节奏时，同步将旧默认参数（30~60s / 180s）平滑迁移为优化配置（15~35s / 120s / 8~17s）
+            if "detail_interval_min_sec" not in existing:
+                pacing_updates = {
+                    "interval_min_sec": ("30", "15"),
+                    "interval_max_sec": ("60", "35"),
+                    "rest_every_n_stores": ("10", "10"),
+                    "rest_duration_sec": ("180", "120"),
+                }
+                for key, (old_val, new_val) in pacing_updates.items():
+                    if existing.get(key) in (None, old_val):
+                        conn.execute(
+                            "INSERT INTO settings (key, value) VALUES (?, ?) "
+                            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                            (key, new_val),
+                        )
             for k, v in DEFAULT_SETTINGS.items():
                 conn.execute(
                     "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
@@ -257,10 +327,16 @@ class WatchDatabase:
         source: str = "manual",
         is_seed: bool = False,
         skip_deleted: bool = False,
+        first_scan_top_new: int | None = None,
     ) -> dict[str, int]:
         now = now_local_str()
         added = 0
         skipped = 0
+        top_new_count = (
+            (5 if source == "manual" else 0)
+            if first_scan_top_new is None
+            else max(0, int(first_scan_top_new))
+        )
         with self._connect() as conn:
             deleted_set = {
                 r["seller_id"]
@@ -288,6 +364,11 @@ class WatchDatabase:
                             "UPDATE stores SET is_seed = 1 WHERE seller_id = ?",
                             (sid,),
                         )
+                    if source == "manual" and first_scan_top_new is not None:
+                        conn.execute(
+                            "UPDATE stores SET first_scan_top_new = ? WHERE seller_id = ? AND baseline_ready = 0",
+                            (top_new_count, sid),
+                        )
                     skipped += 1
                     continue
 
@@ -303,10 +384,10 @@ class WatchDatabase:
                     """
                     INSERT INTO stores (
                         seller_id, name, enabled, status, status_note,
-                        baseline_ready, is_seed, source, created_at
-                    ) VALUES (?, '', 1, ?, ?, 0, ?, ?, ?)
+                        baseline_ready, is_seed, source, first_scan_top_new, created_at
+                    ) VALUES (?, '', 1, ?, ?, 0, ?, ?, ?, ?)
                     """,
-                    (sid, status, note, 1 if is_seed else 0, source, now),
+                    (sid, status, note, 1 if is_seed else 0, source, top_new_count, now),
                 )
                 seq = cur.lastrowid or 0
                 default_name = f"US-Store-{seq:03d}"
@@ -434,13 +515,14 @@ class WatchDatabase:
 
         with self._connect() as conn:
             store_row = conn.execute(
-                "SELECT id, baseline_ready, name FROM stores WHERE id = ?",
+                "SELECT id, baseline_ready, name, first_scan_top_new FROM stores WHERE id = ?",
                 (store_id,),
             ).fetchone()
             if not store_row:
                 return {"result_type": "failed", "new_count": 0}
 
             baseline_ready = bool(store_row["baseline_ready"])
+            pick_top_n = max(0, int(store_row["first_scan_top_new"] or 0))
             new_name = store_row["name"]
             if detected_store_name and (not new_name or new_name.startswith("US-Store-")):
                 new_name = detected_store_name[:60]
@@ -448,52 +530,6 @@ class WatchDatabase:
             valid_products = [p for p in products if p.get("asin")]
             asins = [p["asin"] for p in valid_products]
 
-            if not baseline_ready:
-                # 首次扫描：只建立基准底库，不产生今日新品
-                for p in valid_products:
-                    conn.execute(
-                        """
-                        INSERT OR IGNORE INTO seen_asins
-                            (asin, first_seller_id, is_baseline, first_seen_date, first_seen_at, title, image_url, price)
-                        VALUES (?, ?, 1, ?, ?, ?, ?, ?)
-                        """,
-                        (
-                            p["asin"],
-                            seller_id,
-                            today,
-                            now,
-                            p.get("title", ""),
-                            p.get("image_url", ""),
-                            p.get("price", ""),
-                        ),
-                    )
-                conn.execute(
-                    """
-                    UPDATE stores
-                    SET name = ?, status = 'normal', status_note = '',
-                        baseline_ready = 1, product_count = ?,
-                        last_scanned_at = ?, last_scanned_date = ?
-                    WHERE id = ?
-                    """,
-                    (new_name, len(valid_products), now, today, store_id),
-                )
-                msg = f"首次建库完成，收录 {len(valid_products)} 个存量基准 ASIN（不计入今日新品）"
-                conn.execute(
-                    """
-                    INSERT INTO scan_logs
-                        (scanned_at, seller_id, store_seq, task_type, result_type, new_count, total_found, message)
-                    VALUES (?, ?, ?, ?, 'baseline', 0, ?, ?)
-                    """,
-                    (now, seller_id, store_id, task_type, len(valid_products), msg),
-                )
-                return {
-                    "result_type": "baseline",
-                    "new_count": 0,
-                    "total_found": len(valid_products),
-                    "new_asins": [],
-                }
-
-            # 已建立基准：与全局 seen_asins 做差集筛出真正新品
             existing_asins: set[str] = set()
             if asins:
                 placeholders = ",".join("?" for _ in asins)
@@ -503,16 +539,159 @@ class WatchDatabase:
                 ).fetchall()
                 existing_asins = {r["asin"] for r in rows}
 
+            def _backfill_seen_meta(item: dict[str, str]) -> None:
+                t_val = item.get("title", "")
+                i_val = item.get("image_url", "")
+                p_val = item.get("price", "")
+                if not (t_val or i_val or p_val):
+                    return
+                conn.execute(
+                    """
+                    UPDATE seen_asins
+                    SET title = CASE WHEN title = '' AND ? != '' THEN ? ELSE title END,
+                        image_url = CASE WHEN image_url = '' AND ? != '' THEN ? ELSE image_url END,
+                        price = CASE WHEN price = '' AND ? != '' THEN ? ELSE price END
+                    WHERE asin = ? AND (title = '' OR image_url = '' OR price = '')
+                    """,
+                    (t_val, t_val, i_val, i_val, p_val, p_val, item["asin"]),
+                )
+
+            if not baseline_ready:
+                # 首次扫描：若开启「首扫前 N 个 ASIN 计入今日新品」，则前 N 个（经全局 seen_asins 去重）
+                # 直接写入 new_arrivals(pending) + seen_asins，其余商品仅写入 seen_asins 作为存量基准。
+                first_scan_fresh: list[dict[str, str]] = []
+                for idx_p, p in enumerate(valid_products):
+                    asin = p["asin"]
+                    if idx_p < pick_top_n and asin not in existing_asins:
+                        first_scan_fresh.append(p)
+                        conn.execute(
+                            """
+                            INSERT OR IGNORE INTO seen_asins
+                                (asin, first_seller_id, is_baseline, first_seen_date, first_seen_at, title, image_url, price)
+                            VALUES (?, ?, 0, ?, ?, ?, ?, ?)
+                            """,
+                            (
+                                asin,
+                                seller_id,
+                                today,
+                                now,
+                                p.get("title", ""),
+                                p.get("image_url", ""),
+                                p.get("price", ""),
+                            ),
+                        )
+                        conn.execute(
+                            """
+                            INSERT OR IGNORE INTO new_arrivals (
+                                asin, seller_id, store_seq, discovered_date, discovered_at,
+                                title, image_url, price, product_url, detail_status
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+                            """,
+                            (
+                                asin,
+                                seller_id,
+                                store_id,
+                                today,
+                                now,
+                                p.get("title", ""),
+                                p.get("image_url", ""),
+                                p.get("price", ""),
+                                f"https://www.amazon.com/dp/{asin}",
+                            ),
+                        )
+                    else:
+                        if asin in existing_asins:
+                            _backfill_seen_meta(p)
+                        else:
+                            conn.execute(
+                                """
+                                INSERT OR IGNORE INTO seen_asins
+                                    (asin, first_seller_id, is_baseline, first_seen_date, first_seen_at, title, image_url, price)
+                                VALUES (?, ?, 1, ?, ?, ?, ?, ?)
+                                """,
+                                (
+                                    asin,
+                                    seller_id,
+                                    today,
+                                    now,
+                                    p.get("title", ""),
+                                    p.get("image_url", ""),
+                                    p.get("price", ""),
+                                ),
+                            )
+
+                if first_scan_fresh:
+                    conn.execute(
+                        """
+                        UPDATE stores
+                        SET name = ?, status = 'normal', status_note = '',
+                            baseline_ready = 1, product_count = ?,
+                            last_scanned_at = ?, last_scanned_date = ?, last_new_asin_at = ?
+                        WHERE id = ?
+                        """,
+                        (new_name, len(valid_products), now, today, now, store_id),
+                    )
+                    baseline_only_cnt = len(valid_products) - len(first_scan_fresh)
+                    res_type = "success_new"
+                    msg = (
+                        f"首扫建库完成：最新前 {pick_top_n} 款中 {len(first_scan_fresh)} 款计入今日新品"
+                        f"（已入详情补全队列），其余 {baseline_only_cnt} 款归入存量基准库"
+                    )
+                else:
+                    conn.execute(
+                        """
+                        UPDATE stores
+                        SET name = ?, status = 'normal', status_note = '',
+                            baseline_ready = 1, product_count = ?,
+                            last_scanned_at = ?, last_scanned_date = ?
+                        WHERE id = ?
+                        """,
+                        (new_name, len(valid_products), now, today, store_id),
+                    )
+                    res_type = "baseline"
+                    if pick_top_n > 0:
+                        msg = f"首次建库完成：前 {pick_top_n} 款均已在全局基准库内，共收录 {len(valid_products)} 个存量基准 ASIN"
+                    else:
+                        msg = f"首次建库完成，收录 {len(valid_products)} 个存量基准 ASIN（不计入今日新品）"
+
+                conn.execute(
+                    """
+                    INSERT INTO scan_logs
+                        (scanned_at, seller_id, store_seq, task_type, result_type, new_count, total_found, message)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (now, seller_id, store_id, task_type, res_type, len(first_scan_fresh), len(valid_products), msg),
+                )
+                return {
+                    "result_type": res_type,
+                    "new_count": len(first_scan_fresh),
+                    "total_found": len(valid_products),
+                    "new_asins": [p["asin"] for p in first_scan_fresh],
+                }
+
+            # 已建立基准：顺带为历史无标题的基准记录补全元数据，并与全局 seen_asins 做差集筛出真正新品
+            for p in valid_products:
+                if p["asin"] in existing_asins:
+                    _backfill_seen_meta(p)
+
             fresh_items = [p for p in valid_products if p["asin"] not in existing_asins]
             for p in fresh_items:
                 asin = p["asin"]
                 conn.execute(
                     """
                     INSERT OR IGNORE INTO seen_asins
-                        (asin, first_seller_id, is_baseline, first_seen_date, first_seen_at)
-                    VALUES (?, ?, 0, ?, ?)
+                        (asin, first_seller_id, is_baseline, first_seen_date, first_seen_at, title, image_url, price)
+                    VALUES (?, ?, 0, ?, ?, ?, ?, ?)
                     """,
-                    (asin, seller_id, today, now),
+                    (
+                        asin,
+                        seller_id,
+                        today,
+                        now,
+                        p.get("title", ""),
+                        p.get("image_url", ""),
+                        p.get("price", ""),
+                    ),
                 )
                 conn.execute(
                     """
@@ -695,6 +874,17 @@ class WatchDatabase:
                     asin,
                 ),
             )
+            if final_title or final_price or final_img:
+                conn.execute(
+                    """
+                    UPDATE seen_asins
+                    SET title = CASE WHEN title = '' AND ? != '' THEN ? ELSE title END,
+                        price = CASE WHEN price = '' AND ? != '' THEN ? ELSE price END,
+                        image_url = CASE WHEN image_url = '' AND ? != '' THEN ? ELSE image_url END
+                    WHERE asin = ?
+                    """,
+                    (final_title, final_title, final_price, final_price, final_img, final_img, asin),
+                )
 
     # -------------------- 看板统计与查询 --------------------
 
@@ -743,6 +933,10 @@ class WatchDatabase:
                 "SELECT COUNT(*) AS cnt FROM anomalies WHERE resolved = 0"
             ).fetchone()["cnt"]
 
+            seen_asins_total = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM seen_asins"
+            ).fetchone()["cnt"]
+
             # 组装 4 格日期条统计：今天 / 昨天 / 前天 / 更早
             d_today = datetime.now()
             d_yest = d_today - timedelta(days=1)
@@ -789,6 +983,7 @@ class WatchDatabase:
             "seed_stores": store_stats["seed_stores"] or 0,
             "abnormal_stores": store_stats["abnormal_stores"] or 0,
             "unresolved_anomalies": unresolved_anomalies or 0,
+            "seen_asins_count": seen_asins_total or 0,
             "seven_day_new_count": seven_day_total or 0,
             "pending_detail_count": pending_details or 0,
             "last_scan_at": last_scan["scanned_at"] if last_scan else "",
@@ -997,3 +1192,185 @@ class WatchDatabase:
                 (limit,),
             ).fetchall()
             return [dict(r) for r in rows]
+
+    # -------------------- 基准库 (seen_asins) 分页查询与清理管理 --------------------
+
+    def query_seen_asins(
+        self,
+        keyword: str = "",
+        seller_id: str = "",
+        price_min: float | None = None,
+        price_max: float | None = None,
+        date_filter: str = "all",
+        page: int = 1,
+        page_size: int = 30,
+    ) -> dict[str, Any]:
+        clauses: list[str] = ["1=1"]
+        params: list[Any] = []
+
+        if seller_id and seller_id.strip():
+            clauses.append("sa.first_seller_id = ?")
+            params.append(seller_id.strip().upper())
+
+        if keyword and keyword.strip():
+            kw_like = f"%{keyword.strip()}%"
+            clauses.append(
+                "(sa.asin LIKE ? OR sa.title LIKE ? OR sa.first_seller_id LIKE ?)"
+            )
+            params.extend([kw_like, kw_like, kw_like])
+
+        if price_min is not None:
+            clauses.append("parse_usd(sa.price) >= ?")
+            params.append(float(price_min))
+
+        if price_max is not None:
+            clauses.append("parse_usd(sa.price) <= ?")
+            params.append(float(price_max))
+
+        df = (date_filter or "all").strip()
+        if df == "today":
+            clauses.append("sa.first_seen_date = ?")
+            params.append(today_local_str())
+        elif df == "recent3":
+            cutoff = (datetime.now() - timedelta(days=2)).strftime("%Y-%m-%d")
+            clauses.append("sa.first_seen_date >= ?")
+            params.append(cutoff)
+        elif df and df != "all":
+            clauses.append("sa.first_seen_date = ?")
+            params.append(df)
+
+        where_sql = " AND ".join(clauses)
+        offset = max(0, (page - 1) * page_size)
+
+        with self._connect() as conn:
+            total_all = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM seen_asins"
+            ).fetchone()["cnt"]
+
+            store_rows = conn.execute(
+                """
+                SELECT
+                    sa.first_seller_id AS seller_id,
+                    COALESCE(st.id, 0) AS store_seq,
+                    COALESCE(st.name, '') AS store_name,
+                    COUNT(*) AS cnt
+                FROM seen_asins sa
+                LEFT JOIN stores st ON st.seller_id = sa.first_seller_id
+                GROUP BY sa.first_seller_id
+                ORDER BY
+                    CASE WHEN st.id IS NULL THEN 1 ELSE 0 END ASC,
+                    st.id ASC,
+                    sa.first_seller_id ASC
+                """
+            ).fetchall()
+
+            date_rows = conn.execute(
+                """
+                SELECT first_seen_date AS date, COUNT(*) AS cnt
+                FROM seen_asins
+                GROUP BY first_seen_date
+                ORDER BY first_seen_date DESC
+                LIMIT 30
+                """
+            ).fetchall()
+
+            total_matched = conn.execute(
+                f"SELECT COUNT(*) AS cnt FROM seen_asins sa WHERE {where_sql}",
+                params,
+            ).fetchone()["cnt"]
+
+            rows = conn.execute(
+                f"""
+                SELECT
+                    sa.asin,
+                    sa.first_seller_id,
+                    sa.is_baseline,
+                    sa.first_seen_date,
+                    sa.first_seen_at,
+                    sa.title,
+                    sa.image_url,
+                    sa.price,
+                    COALESCE(st.id, 0) AS store_seq,
+                    COALESCE(st.name, '') AS store_name
+                FROM seen_asins sa
+                LEFT JOIN stores st ON st.seller_id = sa.first_seller_id
+                WHERE {where_sql}
+                ORDER BY sa.first_seen_at DESC, sa.rowid DESC
+                LIMIT ? OFFSET ?
+                """,
+                [*params, page_size, offset],
+            ).fetchall()
+
+        store_options = []
+        for sr in store_rows:
+            seq = sr["store_seq"] or 0
+            sid = sr["seller_id"]
+            label = f"#{seq:03d} · {sid}" if seq > 0 else sid
+            store_options.append(
+                {
+                    "seller_id": sid,
+                    "store_seq": seq,
+                    "store_name": sr["store_name"],
+                    "label": label,
+                    "count": sr["cnt"],
+                }
+            )
+
+        items = []
+        for r in rows:
+            d = dict(r)
+            seq = d.get("store_seq") or 0
+            sid = d["first_seller_id"]
+            d["store_label"] = f"#{seq:03d} · {sid}" if seq > 0 else sid
+            d["price_num"] = _parse_price_num(d.get("price"))
+            items.append(d)
+
+        return {
+            "total_all": total_all or 0,
+            "total_stores": len(store_options),
+            "total": total_matched or 0,
+            "page": page,
+            "page_size": page_size,
+            "today_date": today_local_str(),
+            "store_options": store_options,
+            "date_options": [{"date": dr["date"], "count": dr["cnt"]} for dr in date_rows],
+            "items": items,
+        }
+
+    def delete_seen_asin(self, asin: str) -> int:
+        target = (asin or "").strip().upper()
+        if not target:
+            return 0
+        with self._connect() as conn:
+            cur = conn.execute("DELETE FROM seen_asins WHERE asin = ?", (target,))
+            return cur.rowcount
+
+    def batch_delete_seen_asins(
+        self,
+        asins: list[str] | None = None,
+        seller_id: str = "",
+    ) -> int:
+        cleaned = list(
+            dict.fromkeys(
+                a.strip().upper() for a in (asins or []) if a and a.strip()
+            )
+        )
+        deleted_total = 0
+        with self._connect() as conn:
+            if cleaned:
+                chunk_size = 450
+                for i in range(0, len(cleaned), chunk_size):
+                    chunk = cleaned[i : i + chunk_size]
+                    placeholders = ",".join("?" for _ in chunk)
+                    cur = conn.execute(
+                        f"DELETE FROM seen_asins WHERE asin IN ({placeholders})",
+                        chunk,
+                    )
+                    deleted_total += cur.rowcount
+            elif seller_id and seller_id.strip():
+                cur = conn.execute(
+                    "DELETE FROM seen_asins WHERE first_seller_id = ?",
+                    (seller_id.strip().upper(),),
+                )
+                deleted_total += cur.rowcount
+        return deleted_total

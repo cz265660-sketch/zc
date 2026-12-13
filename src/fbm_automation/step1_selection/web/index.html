@@ -409,6 +409,214 @@
     @media (max-width: 1080px) {
       .kpi-grid, .product-grid { grid-template-columns: repeat(2, 1fr); }
     }
+
+    /* ================= 视图 5：基准库管理（对齐 Luminous 参考页） ================= */
+    #view-baseline {
+      --bl-brand: #635BFF;
+      --bl-brand-dark: #473EDB;
+      --bl-brand-soft: #F0EFFF;
+      --bl-border: #E5E9F4;
+      --bl-border-strong: #D5DBED;
+      --bl-text-main: #182033;
+      --bl-text-sub: #536078;
+      --bl-text-muted: #8A94A9;
+      --bl-gradient: linear-gradient(135deg, #4F7CFF 0%, #635BFF 48%, #9B5DE5 100%);
+      --bl-shadow: 0 2px 4px rgba(44, 54, 94, .02), 0 12px 32px rgba(67, 77, 130, .06);
+    }
+    .bl-wrap { display: flex; flex-direction: column; gap: 16px; }
+    .bl-head-bar {
+      background: rgba(255, 255, 255, .92);
+      border: 1px solid var(--bl-border);
+      border-radius: 18px;
+      box-shadow: var(--bl-shadow);
+      padding: 16px 22px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 14px; flex-wrap: wrap;
+    }
+    .bl-eyebrow {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 10.5px; font-weight: 700; letter-spacing: .14em;
+      color: var(--bl-brand); text-transform: uppercase; margin-bottom: 2px;
+    }
+    .bl-title {
+      font-size: 21px; font-weight: 800; letter-spacing: -.03em;
+      color: var(--bl-text-main); line-height: 1.2;
+    }
+    .bl-stats { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .bl-stat-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 13px; border-radius: 999px;
+      background: #FFFFFF; border: 1px solid var(--bl-border);
+      font-size: 12px; color: var(--bl-text-sub);
+      box-shadow: 0 2px 6px rgba(44, 54, 94, .03);
+    }
+    .bl-stat-pill strong {
+      color: var(--bl-text-main); font-weight: 800;
+      font-family: Consolas, monospace; font-size: 13px;
+    }
+    .bl-stat-pill.highlight {
+      background: var(--bl-brand-soft); border-color: #DCD8FF; color: var(--bl-brand-dark);
+    }
+    .bl-stat-pill.highlight strong { color: var(--bl-brand-dark); }
+
+    .bl-filter-card {
+      background: #FFFFFF; border: 1px solid rgba(222, 227, 241, .95);
+      border-radius: 18px; box-shadow: var(--bl-shadow);
+      padding: 15px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .bl-filter-field { display: flex; align-items: center; gap: 7px; }
+    .bl-filter-label { font-size: 12px; font-weight: 600; color: var(--bl-text-sub); white-space: nowrap; }
+    .bl-input {
+      height: 38px !important; padding: 0 12px !important;
+      border: 1px solid var(--bl-border-strong) !important;
+      border-radius: 11px !important; font-size: 12.5px !important;
+      color: var(--bl-text-main) !important; background: #FFFFFF !important;
+      transition: border-color .18s ease, box-shadow .18s ease;
+    }
+    .bl-input:focus {
+      border-color: #A9A2FF !important;
+      box-shadow: 0 0 0 4px rgba(99, 91, 255, .1);
+    }
+    .bl-price-group { display: inline-flex; align-items: center; gap: 6px; }
+    .bl-price-input { width: 92px; text-align: center; }
+
+    .bl-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 38px; padding: 8px 15px; border-radius: 11px;
+      font-size: 12.5px; font-weight: 700; font-family: inherit;
+      cursor: pointer; border: 1px solid transparent; text-decoration: none;
+      white-space: nowrap; transition: all .18s ease;
+    }
+    .bl-btn-sm { min-height: 32px; padding: 5px 11px; font-size: 12px; border-radius: 9px; }
+    .bl-btn-outline {
+      color: #3F4962; background: #FFFFFF; border-color: var(--bl-border-strong);
+      box-shadow: 0 2px 6px rgba(46, 57, 94, .03);
+    }
+    .bl-btn-outline:hover:not(:disabled) {
+      color: var(--bl-brand-dark); border-color: #C4BEFF; background: #FAF9FF;
+    }
+    .bl-btn-outline:disabled {
+      color: #A0AABF; background: #F4F6FA; border-color: #E5E9F1; cursor: not-allowed; box-shadow: none;
+    }
+    .bl-btn-danger-outline {
+      color: #DC2626; background: #FEF2F2; border-color: #FECACA;
+    }
+    .bl-btn-danger-outline:hover:not(:disabled) {
+      background: #FEE2E2; border-color: #F87171; color: #B91C1C;
+    }
+    .bl-btn-danger-outline:disabled {
+      color: #A0AABF; background: #F4F5F8; border-color: #E5E9F1; cursor: not-allowed;
+    }
+    .bl-btn-danger {
+      color: #FFFFFF; background: #DC2626; border-color: #DC2626;
+      box-shadow: 0 6px 14px rgba(220, 38, 38, .22);
+    }
+    .bl-btn-danger:hover:not(:disabled) { background: #B91C1C; }
+
+    .bl-action-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap; padding: 2px 4px;
+    }
+    .bl-action-left, .bl-action-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .bl-locked-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 10px 5px 13px; border-radius: 999px;
+      background: var(--bl-brand-soft); border: 1px solid #CFCBFF;
+      color: var(--bl-brand-dark); font-size: 12px; font-weight: 700;
+    }
+    .bl-locked-clear {
+      width: 20px; height: 20px; border-radius: 50%; border: none;
+      background: rgba(99, 91, 255, .14); color: var(--bl-brand-dark);
+      font-size: 13px; line-height: 1; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .bl-locked-clear:hover { background: var(--bl-brand); color: #FFFFFF; }
+    .bl-hint-text { font-size: 12.5px; color: var(--bl-text-sub); }
+
+    .bl-table-card {
+      background: #FFFFFF; border: 1px solid rgba(222, 227, 241, .95);
+      border-radius: 18px; box-shadow: var(--bl-shadow); overflow: hidden;
+    }
+    .bl-table-scroll { width: 100%; overflow-x: auto; }
+    .bl-table-card table { width: 100%; border-collapse: collapse; min-width: 900px; }
+    .bl-table-card thead th {
+      text-align: left; background: #F7F8FD; color: #6D7890;
+      font-size: 11.5px; font-weight: 700; letter-spacing: .04em;
+      padding: 13px 15px; border-bottom: 1px solid var(--bl-border); white-space: nowrap;
+    }
+    .bl-table-card tbody td {
+      padding: 11px 15px; border-bottom: 1px solid #EFF1F6;
+      vertical-align: middle; font-size: 12.5px;
+    }
+    .bl-table-card tbody tr:hover { background: #FAFAFF; }
+    .bl-table-card tbody tr.row-selected { background: #F5F4FF; }
+    .bl-checkbox { width: 16px; height: 16px; accent-color: var(--bl-brand); cursor: pointer; }
+    .bl-thumb-box {
+      width: 48px; height: 48px; border-radius: 11px; background: #FFFFFF;
+      border: 1px solid var(--bl-border); display: flex; align-items: center;
+      justify-content: center; padding: 4px; overflow: hidden; flex-shrink: 0;
+    }
+    .bl-thumb-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .bl-thumb-fallback {
+      width: 100%; height: 100%; border-radius: 7px;
+      background: var(--bl-brand-soft); color: var(--bl-brand);
+      font-size: 10px; font-weight: 800; font-family: Consolas, monospace;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .bl-asin-copy-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 8px; border-radius: 7px; border: 1px solid transparent;
+      background: transparent; color: var(--bl-text-main);
+      font-family: Consolas, Monaco, monospace; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; transition: all .15s ease;
+    }
+    .bl-asin-copy-btn:hover {
+      background: var(--bl-brand-soft); border-color: #DCD8FF; color: var(--bl-brand-dark);
+    }
+    .bl-copy-icon { font-size: 11px; opacity: .55; }
+    .bl-asin-copy-btn:hover .bl-copy-icon { opacity: 1; }
+    .bl-title-link {
+      color: var(--bl-text-main); font-weight: 600; text-decoration: none;
+      line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden; max-width: 450px;
+    }
+    .bl-title-link:hover { color: var(--bl-brand); }
+    .bl-price-cell {
+      font-weight: 800; color: #202941; font-family: Consolas, monospace; font-size: 13.5px;
+    }
+    .bl-store-tag-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px; border: 1px solid #E2DFFF;
+      background: var(--bl-brand-soft); color: var(--bl-brand-dark);
+      font-family: Consolas, Monaco, monospace; font-size: 11.5px; font-weight: 700;
+      cursor: pointer; white-space: nowrap; transition: all .15s ease;
+    }
+    .bl-store-tag-btn:hover {
+      background: var(--bl-brand); border-color: var(--bl-brand); color: #FFFFFF; transform: translateY(-1px);
+    }
+    .bl-pagination {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 14px; flex-wrap: wrap; padding: 14px 20px;
+      background: #FAFBFE; border-top: 1px solid #EFF1F6;
+      font-size: 12px; color: var(--bl-text-sub);
+    }
+    .bl-page-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .bl-page-num {
+      min-width: 32px; height: 32px; padding: 0 8px; border-radius: 9px;
+      border: 1px solid var(--bl-border-strong); background: #FFFFFF;
+      color: var(--bl-text-sub); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .bl-page-num:hover { border-color: #C4BEFF; color: var(--bl-brand-dark); background: #FAF9FF; }
+    .bl-page-num.active {
+      background: var(--bl-gradient); border-color: transparent; color: #FFFFFF;
+      box-shadow: 0 5px 12px rgba(99, 91, 255, .24);
+    }
+    .bl-page-jump { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; }
+    .bl-jump-input {
+      width: 58px !important; height: 32px !important; text-align: center;
+      border: 1px solid var(--bl-border-strong) !important; border-radius: 9px !important;
+      font-size: 12px !important; font-weight: 700; padding: 0 6px !important;
+    }
   </style>
 </head>
 <body>
@@ -421,13 +629,32 @@
       <p style="font-size: 12px; color: var(--text-sub); margin-bottom: 12px;">
         每行输入一个美国站 Seller ID（如 <span class="mono">A23HCQOZTO6SRY</span>）或亚马逊店铺链接：
       </p>
-      <textarea id="import-textarea" rows="7" style="width: 100%; margin-bottom: 14px;" placeholder="A23HCQOZTO6SRY&#10;A1XG5R9IHBZ60F"></textarea>
+      <textarea id="import-textarea" rows="7" style="width: 100%; margin-bottom: 12px;" placeholder="A23HCQOZTO6SRY&#10;A1XG5R9IHBZ60F"></textarea>
+      <label style="display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--brand-soft); border: 1px solid var(--ok-border); margin-bottom: 14px; cursor: pointer;">
+        <input id="import-pick-top5" type="checkbox" checked style="width: 16px; height: 16px; margin-top: 2px; accent-color: var(--brand); flex-shrink: 0;" />
+        <div>
+          <div style="font-size: 12.5px; font-weight: 700; color: var(--brand-dark);">首扫最新上架前 5 个 ASIN 直接计入今日新品</div>
+          <div style="font-size: 11.5px; color: var(--text-sub); margin-top: 2px;">首次扫描按上架倒序第 1 页中，前 5 款（经全局基准库去重后）直接进入今日新品并自动补全 BSR 与上架日期，其余商品作为存量基准入库。</div>
+        </div>
+      </label>
       <div style="display: flex; justify-content: space-between; align-items: center;">
         <button class="btn btn-outline btn-rect btn-sm" onclick="reloadSeedTxt()">重新同步 seller_ids.txt</button>
         <div style="display: flex; gap: 8px;">
           <button class="btn btn-outline btn-rect" onclick="closeImportModal()">取消</button>
           <button class="btn btn-primary btn-rect" onclick="submitImportStores()">确认添加</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 基准库删除二次确认弹窗 -->
+  <div id="bl-confirm-modal" class="modal-mask" onclick="if(event.target===this) closeBlConfirmModal()">
+    <div class="modal-box" style="max-width: 440px; border-radius: 18px;">
+      <div id="bl-confirm-title" style="font-size: 16px; font-weight: 800; color: #182033; margin-bottom: 8px;">确认删除</div>
+      <div id="bl-confirm-desc" style="font-size: 13px; color: #536078; line-height: 1.6; margin-bottom: 20px;">删除后这些 ASIN 将移出基准库，下次扫描若再次出现会被重新判定为新品。</div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="bl-btn bl-btn-outline bl-btn-sm" onclick="closeBlConfirmModal()">取消</button>
+        <button type="button" class="bl-btn bl-btn-danger bl-btn-sm" id="bl-confirm-ok-btn">确认删除</button>
       </div>
     </div>
   </div>
@@ -466,6 +693,10 @@
           <li class="nav-item" data-target="view-fission" onclick="switchMainView('view-fission')">
             <span class="nav-item-left"><span>手动裂变</span></span>
             <span id="nav-badge-seed" class="nav-badge">0</span>
+          </li>
+          <li class="nav-item" data-target="view-baseline" onclick="switchMainView('view-baseline')">
+            <span class="nav-item-left"><span>基准库</span></span>
+            <span id="nav-badge-baseline" class="nav-badge">0</span>
           </li>
         </ul>
       </div>
@@ -662,20 +893,28 @@
                     <input id="cfg-win-end" type="text" value="15:00" />
                   </div>
                   <div class="form-field">
-                    <label class="form-label">单店最小随机间隔（秒）</label>
-                    <input id="cfg-int-min" type="number" value="30" />
+                    <label class="form-label">第一层：单店最小随机间隔（秒）</label>
+                    <input id="cfg-int-min" type="number" value="15" />
                   </div>
                   <div class="form-field">
-                    <label class="form-label">单店最大随机间隔（秒）</label>
-                    <input id="cfg-int-max" type="number" value="60" />
+                    <label class="form-label">第一层：单店最大随机间隔（秒）</label>
+                    <input id="cfg-int-max" type="number" value="35" />
                   </div>
                   <div class="form-field">
                     <label class="form-label">每扫满 N 家强制休息</label>
                     <input id="cfg-rest-every" type="number" value="10" />
                   </div>
                   <div class="form-field">
-                    <label class="form-label">阶段休息时长（秒，180=3分钟）</label>
-                    <input id="cfg-rest-sec" type="number" value="180" />
+                    <label class="form-label">阶段休息时长（秒，120=2分钟）</label>
+                    <input id="cfg-rest-sec" type="number" value="120" />
+                  </div>
+                  <div class="form-field">
+                    <label class="form-label">第二层详情页：最小随机间隔（秒）</label>
+                    <input id="cfg-detail-min" type="number" value="8" />
+                  </div>
+                  <div class="form-field">
+                    <label class="form-label">第二层详情页：最大随机间隔（秒）</label>
+                    <input id="cfg-detail-max" type="number" value="17" />
                   </div>
                   <div class="form-field full">
                     <label class="form-label">西柚洞察 API Key（后续「产品分析」前 5 竞品词库反查预留）</label>
@@ -748,6 +987,151 @@
             </div>
           </section>
 
+          <!-- ==================== 视图 5：基准库管理（SEEN_ASINS 可视化与清理） ==================== -->
+          <section id="view-baseline" class="view-panel">
+            <div class="bl-wrap">
+              <!-- 顶部概览卡片 -->
+              <div class="bl-head-bar">
+                <div>
+                  <div class="bl-eyebrow">SEEN_ASINS · BASELINE DATABASE</div>
+                  <div class="bl-title">基准库管理</div>
+                </div>
+                <div class="bl-stats">
+                  <span class="bl-stat-pill">总基准 ASIN <strong id="bl-stat-total">0</strong></span>
+                  <span class="bl-stat-pill">覆盖店铺 <strong id="bl-stat-stores">0</strong></span>
+                  <span class="bl-stat-pill highlight">当前命中 <strong id="bl-stat-matched">0</strong></span>
+                </div>
+              </div>
+
+              <!-- 1. 轻量化筛选工具栏 -->
+              <div class="bl-filter-card" aria-label="基准库筛选工具栏">
+                <div class="bl-filter-field" style="flex: 1 1 240px;">
+                  <input
+                    id="bl-filter-keyword"
+                    class="bl-input"
+                    type="text"
+                    style="width: 100%;"
+                    placeholder="搜索 ASIN 或商品标题关键词..."
+                    oninput="debounceLoadBaseline()"
+                  />
+                </div>
+
+                <div class="bl-filter-field">
+                  <select id="bl-filter-store" class="bl-input" style="min-width: 225px;" onchange="loadBaseline(1)">
+                    <option value="">全部店铺 (0)</option>
+                  </select>
+                </div>
+
+                <div class="bl-filter-field">
+                  <span class="bl-filter-label">价格区间</span>
+                  <div class="bl-price-group">
+                    <input
+                      id="bl-filter-price-min"
+                      class="bl-input bl-price-input"
+                      type="number"
+                      min="0"
+                      step="1"
+                      placeholder="最低价 $"
+                      oninput="debounceLoadBaseline()"
+                    />
+                    <span style="color: #8A94A9;">—</span>
+                    <input
+                      id="bl-filter-price-max"
+                      class="bl-input bl-price-input"
+                      type="number"
+                      min="0"
+                      step="1"
+                      placeholder="最高价 $"
+                      oninput="debounceLoadBaseline()"
+                    />
+                  </div>
+                </div>
+
+                <div class="bl-filter-field">
+                  <select id="bl-filter-date" class="bl-input" style="min-width: 170px;" onchange="loadBaseline(1)">
+                    <option value="all">全部入库日期</option>
+                    <option value="today">今天入库</option>
+                    <option value="recent3">最近 3 天</option>
+                  </select>
+                </div>
+
+                <button type="button" class="bl-btn bl-btn-outline" onclick="resetBaselineFilters()">重置</button>
+              </div>
+
+              <!-- 2. 批量操作与店铺锁定提示栏 -->
+              <div class="bl-action-bar">
+                <div class="bl-action-left" id="bl-action-left">
+                  <span class="bl-hint-text">当前展示全部基准库记录，点击表格中的店铺标签可一键锁定该店</span>
+                </div>
+                <div class="bl-action-right">
+                  <span class="bl-hint-text" id="bl-selected-count-label" style="font-size: 12px;">已勾选 0 项</span>
+                  <button
+                    id="bl-btn-batch-delete"
+                    type="button"
+                    class="bl-btn bl-btn-danger-outline bl-btn-sm"
+                    disabled
+                    onclick="confirmBlBatchDelete()"
+                  >
+                    批量删除 (0)
+                  </button>
+                </div>
+              </div>
+
+              <!-- 3. 单一极简管理表格（固定每页 30 条） -->
+              <div class="bl-table-card">
+                <div class="bl-table-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th style="width: 44px; text-align: center;">
+                          <input
+                            id="bl-check-all-page"
+                            class="bl-checkbox"
+                            type="checkbox"
+                            title="全选当前页"
+                            onchange="toggleBlSelectCurrentPage(this.checked)"
+                          />
+                        </th>
+                        <th style="width: 74px;">主图</th>
+                        <th style="width: 148px;">ASIN</th>
+                        <th>商品标题</th>
+                        <th style="width: 94px;">价格</th>
+                        <th style="width: 210px;">首见店铺</th>
+                        <th style="width: 116px;">入库日期</th>
+                        <th style="width: 142px; text-align: right;">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="baseline-tbody"></tbody>
+                  </table>
+                </div>
+
+                <!-- 4. 固定 30 条分页栏 + 页码直达 -->
+                <div class="bl-pagination">
+                  <div id="bl-pagination-info">共 0 条 · 第 1 / 1 页 (固定 30 条/页)</div>
+                  <div class="bl-page-nav">
+                    <button id="bl-btn-prev" type="button" class="bl-btn bl-btn-outline bl-btn-sm" onclick="goToBlPage(blCurrentPage - 1)">上一页</button>
+                    <div id="bl-page-numbers" style="display: inline-flex; align-items: center; gap: 6px;"></div>
+                    <button id="bl-btn-next" type="button" class="bl-btn bl-btn-outline bl-btn-sm" onclick="goToBlPage(blCurrentPage + 1)">下一页</button>
+
+                    <div class="bl-page-jump">
+                      <span>跳至</span>
+                      <input
+                        id="bl-jump-page-input"
+                        class="bl-jump-input"
+                        type="number"
+                        min="1"
+                        placeholder="页码"
+                        onkeydown="if(event.key==='Enter') handleBlJumpPage()"
+                      />
+                      <span>页</span>
+                      <button type="button" class="bl-btn bl-btn-outline bl-btn-sm" onclick="handleBlJumpPage()">跳转</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
         </div>
       </main>
     </div>
@@ -759,6 +1143,7 @@
       'view-stores': '店铺管理',
       'view-logs': '扫描记录',
       'view-fission': '手动裂变',
+      'view-baseline': '基准库管理',
     };
 
     let selectedDate = '';
@@ -815,6 +1200,8 @@
       } else if (viewId === 'view-fission') {
         loadSeeds();
         loadFissionResults();
+      } else if (viewId === 'view-baseline') {
+        loadBaseline(1);
       }
     }
 
@@ -840,6 +1227,8 @@
         document.getElementById('nav-badge-today').textContent = overview.today_new_count;
         document.getElementById('nav-badge-stores').textContent = overview.total_stores;
         document.getElementById('nav-badge-seed').textContent = overview.seed_stores;
+        const blBadge = document.getElementById('nav-badge-baseline');
+        if (blBadge) blBadge.textContent = overview.seen_asins_count ?? 0;
 
         document.getElementById('side-enabled-text').textContent = `${overview.enabled_stores} 个店铺运行中`;
         document.getElementById('side-warn-text').textContent = `${overview.abnormal_stores} 个需要关注`;
@@ -1098,9 +1487,14 @@
           statusHtml = `<span class="pill pill-ok">✓ 正常</span>`;
         }
 
+        const storeLabelForBl = `#${seq} · ${s.seller_id}`;
         const noteHtml = s.status_note
           ? `<div style="font-size:11px;color:var(--warn-text);margin-top:4px;max-width:240px;">${escapeHtml(s.status_note)}</div>`
-          : (s.baseline_ready ? `<div style="font-size:11px;color:var(--text-muted);margin-top:3px;">基准已建 (${s.product_count}件)</div>` : '');
+          : (s.baseline_ready
+              ? `<div style="font-size:11px;color:var(--brand);margin-top:3px;cursor:pointer;text-decoration:underline;" title="点击查看该店铺在基准库中的记录" onclick="locateStoreInBaseline('${escapeHtml(s.seller_id)}', '${escapeHtml(storeLabelForBl)}')">基准已建 (${s.product_count}件) →</div>`
+              : (s.first_scan_top_new > 0
+                  ? `<div style="font-size:11px;color:var(--ok-text);margin-top:3px;">待首扫 (前${s.first_scan_top_new}款入今日新品)</div>`
+                  : ''));
 
         return `
           <tr class="${abnormal ? 'warn-row' : ''}">
@@ -1335,10 +1729,12 @@
       document.getElementById('cfg-us-zip').value = settings.us_zip_code || '10001';
       document.getElementById('cfg-win-start').value = settings.window_start || '09:00';
       document.getElementById('cfg-win-end').value = settings.window_end || '15:00';
-      document.getElementById('cfg-int-min').value = settings.interval_min_sec || '30';
-      document.getElementById('cfg-int-max').value = settings.interval_max_sec || '60';
+      document.getElementById('cfg-int-min').value = settings.interval_min_sec || '15';
+      document.getElementById('cfg-int-max').value = settings.interval_max_sec || '35';
       document.getElementById('cfg-rest-every').value = settings.rest_every_n_stores || '10';
-      document.getElementById('cfg-rest-sec').value = settings.rest_duration_sec || '180';
+      document.getElementById('cfg-rest-sec').value = settings.rest_duration_sec || '120';
+      document.getElementById('cfg-detail-min').value = settings.detail_interval_min_sec || '8';
+      document.getElementById('cfg-detail-max').value = settings.detail_interval_max_sec || '17';
       document.getElementById('cfg-xiyou-key').value = settings.xiyou_api_key || '';
     }
 
@@ -1352,6 +1748,8 @@
         interval_max_sec: document.getElementById('cfg-int-max').value,
         rest_every_n_stores: document.getElementById('cfg-rest-every').value,
         rest_duration_sec: document.getElementById('cfg-rest-sec').value,
+        detail_interval_min_sec: document.getElementById('cfg-detail-min').value,
+        detail_interval_max_sec: document.getElementById('cfg-detail-max').value,
         xiyou_api_key: document.getElementById('cfg-xiyou-key').value.trim(),
       };
       await api('/api/settings', { method: 'POST', body: JSON.stringify({ settings: payload }) });
@@ -1443,25 +1841,445 @@
       refreshDashboard();
     }
 
-    function openImportModal() { document.getElementById('import-modal').classList.add('show'); }
+    function openImportModal() {
+      const pickCheckbox = document.getElementById('import-pick-top5');
+      if (pickCheckbox) pickCheckbox.checked = true;
+      document.getElementById('import-modal').classList.add('show');
+    }
     function closeImportModal() { document.getElementById('import-modal').classList.remove('show'); }
 
     async function submitImportStores() {
       const txt = document.getElementById('import-textarea').value.trim();
       if (!txt) return showToast('请先输入卖家记号');
+      const pickTop5 = document.getElementById('import-pick-top5')?.checked ?? true;
       try {
         const res = await api('/api/stores/import', {
           method: 'POST',
-          body: JSON.stringify({ raw_text: txt, is_seed: false }),
+          body: JSON.stringify({
+            raw_text: txt,
+            is_seed: false,
+            first_scan_pick_top5: pickTop5,
+          }),
         });
         document.getElementById('import-textarea').value = '';
         closeImportModal();
-        showToast(`成功新增 ${res.added} 家店铺（跳过重复 ${res.skipped} 家）`);
+        const extraNote = pickTop5 ? '（首扫前 5 款将直接计入今日新品）' : '（首扫全部归入存量基准库）';
+        showToast(`成功新增 ${res.added} 家店铺（跳过重复 ${res.skipped} 家）${extraNote}`);
         loadStores();
         refreshDashboard();
       } catch (e) {
         showToast(e.message);
       }
+    }
+
+    /* ================= 视图 5：基准库管理（seen_asins） ================= */
+    const BL_PAGE_SIZE = 30;
+    let blCurrentPage = 1;
+    let blTotalPages = 1;
+    let blSelectedAsins = new Set();
+    let blCurrentPageItems = [];
+    let blStoreMetaMap = new Map();
+    let blSearchTimer = null;
+    let blPendingConfirmFn = null;
+
+    function debounceLoadBaseline() {
+      clearTimeout(blSearchTimer);
+      blSearchTimer = setTimeout(() => loadBaseline(1), 260);
+    }
+
+    async function loadBaseline(page = 1) {
+      blCurrentPage = Math.max(1, page);
+      const kw = (document.getElementById('bl-filter-keyword')?.value || '').trim();
+      const sellerId = document.getElementById('bl-filter-store')?.value || '';
+      const pMin = document.getElementById('bl-filter-price-min')?.value || '';
+      const pMax = document.getElementById('bl-filter-price-max')?.value || '';
+      const dateFilter = document.getElementById('bl-filter-date')?.value || 'all';
+
+      const params = new URLSearchParams({
+        keyword: kw,
+        seller_id: sellerId,
+        date_filter: dateFilter,
+        page: String(blCurrentPage),
+        page_size: String(BL_PAGE_SIZE),
+      });
+      if (pMin !== '') params.set('price_min', pMin);
+      if (pMax !== '') params.set('price_max', pMax);
+
+      try {
+        const data = await api(`/api/seen-asins?${params.toString()}`);
+        blTotalPages = Math.max(1, Math.ceil((data.total || 0) / BL_PAGE_SIZE));
+        if (blCurrentPage > blTotalPages && data.total > 0) {
+          return loadBaseline(blTotalPages);
+        }
+
+        blCurrentPageItems = data.items || [];
+
+        // 更新顶部三枚统计胶囊
+        document.getElementById('bl-stat-total').textContent = (data.total_all || 0).toLocaleString();
+        document.getElementById('bl-stat-stores').textContent = (data.total_stores || 0).toLocaleString();
+        document.getElementById('bl-stat-matched').textContent = (data.total || 0).toLocaleString();
+        const blBadge = document.getElementById('nav-badge-baseline');
+        if (blBadge) blBadge.textContent = data.total_all || 0;
+
+        // 刷新店铺下拉筛选（保持选中项）
+        blStoreMetaMap.clear();
+        const storeOpts = data.store_options || [];
+        storeOpts.forEach(s => blStoreMetaMap.set(s.seller_id, s));
+
+        const storeSel = document.getElementById('bl-filter-store');
+        const prevStore = sellerId;
+        storeSel.innerHTML = `<option value="">全部店铺 (${storeOpts.length})</option>` +
+          storeOpts.map(s =>
+            `<option value="${escapeHtml(s.seller_id)}">${escapeHtml(s.label)} (${s.count})</option>`
+          ).join('');
+        storeSel.value = blStoreMetaMap.has(prevStore) ? prevStore : '';
+
+        // 刷新入库日期下拉（保持选中项）
+        const dateSel = document.getElementById('bl-filter-date');
+        const prevDate = dateFilter;
+        const todayStr = data.today_date || todayDateStr || '';
+        const extraDates = (data.date_options || []).filter(d => d.date && d.date !== todayStr);
+        dateSel.innerHTML =
+          `<option value="all">全部入库日期</option>` +
+          `<option value="today">${todayStr ? `${escapeHtml(todayStr)} (今天)` : '今天入库'}</option>` +
+          `<option value="recent3">最近 3 天</option>` +
+          extraDates.map(d => `<option value="${escapeHtml(d.date)}">${escapeHtml(d.date)} (${d.count})</option>`).join('');
+        if ([...dateSel.options].some(o => o.value === prevDate)) {
+          dateSel.value = prevDate;
+        } else {
+          dateSel.value = 'all';
+        }
+
+        // 更新左侧锁定店铺提示与整店清理按钮
+        const activeSid = storeSel.value;
+        const leftBar = document.getElementById('bl-action-left');
+        if (activeSid && blStoreMetaMap.has(activeSid)) {
+          const stInfo = blStoreMetaMap.get(activeSid);
+          leftBar.innerHTML = `
+            <span class="bl-locked-pill">
+              <span>当前锁定：${escapeHtml(stInfo.label)}</span>
+              <button type="button" class="bl-locked-clear" title="清除店铺锁定" onclick="filterBaselineByStore('')">×</button>
+            </span>
+            <button type="button" class="bl-btn bl-btn-danger-outline bl-btn-sm" onclick="confirmBlClearStore('${escapeHtml(stInfo.seller_id)}', '${escapeHtml(stInfo.label)}', ${stInfo.count})">
+              🗑 清理该店全部基准 (${stInfo.count})
+            </button>
+          `;
+        } else {
+          leftBar.innerHTML = `<span class="bl-hint-text">当前展示全部基准库记录，点击表格中的店铺标签可一键锁定该店</span>`;
+        }
+
+        renderBaselineRows();
+        renderBaselinePagination(data.total || 0, blTotalPages);
+      } catch (e) {
+        showToast(e.message || '加载基准库失败');
+      }
+    }
+
+    function renderBaselineRows() {
+      const tbody = document.getElementById('baseline-tbody');
+      if (!blCurrentPageItems.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align:center;padding:52px 16px;color:#8A94A9;">
+              没有找到符合当前筛选条件的基准库 ASIN
+            </td>
+          </tr>
+        `;
+      } else {
+        tbody.innerHTML = blCurrentPageItems.map(item => {
+          const asin = item.asin;
+          const checked = blSelectedAsins.has(asin);
+          const hasImg = Boolean(item.image_url);
+          const thumbHtml = hasImg
+            ? `<img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(asin)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><span class="bl-thumb-fallback" style="display:none;">ASIN</span>`
+            : `<span class="bl-thumb-fallback">ASIN</span>`;
+
+          const titleText = item.title
+            ? escapeHtml(item.title)
+            : `<span style="color:#6D7890;font-weight:500;">${escapeHtml(asin)} · 历史存量基准（下次扫店自动补全标题）</span>`;
+
+          let priceDisplay = '<span style="color:#8A94A9;font-weight:500;">—</span>';
+          if (item.price) {
+            priceDisplay = item.price.trim().startsWith('$')
+              ? escapeHtml(item.price.trim())
+              : (item.price_num != null ? `$${Number(item.price_num).toFixed(2)}` : escapeHtml(item.price));
+          } else if (item.price_num != null) {
+            priceDisplay = `$${Number(item.price_num).toFixed(2)}`;
+          }
+
+          const storeLabel = item.store_label || item.first_seller_id;
+
+          return `
+            <tr class="${checked ? 'row-selected' : ''}">
+              <td style="text-align:center;">
+                <input
+                  class="bl-checkbox"
+                  type="checkbox"
+                  ${checked ? 'checked' : ''}
+                  onchange="toggleBlRowSelect('${escapeHtml(asin)}', this.checked)"
+                />
+              </td>
+              <td>
+                <div class="bl-thumb-box">${thumbHtml}</div>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="bl-asin-copy-btn"
+                  title="点击复制 ASIN"
+                  onclick="copyBlAsin('${escapeHtml(asin)}')"
+                >
+                  <span>${escapeHtml(asin)}</span>
+                  <span class="bl-copy-icon">❐</span>
+                </button>
+              </td>
+              <td>
+                <a
+                  class="bl-title-link"
+                  href="https://www.amazon.com/dp/${encodeURIComponent(asin)}"
+                  target="_blank"
+                  rel="noreferrer"
+                  title="${escapeHtml(item.title || asin)}"
+                >${titleText}</a>
+              </td>
+              <td class="bl-price-cell">${priceDisplay}</td>
+              <td>
+                <button
+                  type="button"
+                  class="bl-store-tag-btn"
+                  title="点击仅看该店铺基准"
+                  onclick="filterBaselineByStore('${escapeHtml(item.first_seller_id)}', '${escapeHtml(storeLabel)}')"
+                >${escapeHtml(storeLabel)}</button>
+              </td>
+              <td class="mono" style="color:#536078;font-size:12px;">${escapeHtml(item.first_seen_date || '—')}</td>
+              <td style="text-align:right;white-space:nowrap;">
+                <a
+                  class="bl-btn bl-btn-outline bl-btn-sm"
+                  href="https://www.amazon.com/dp/${encodeURIComponent(asin)}"
+                  target="_blank"
+                  rel="noreferrer"
+                  style="margin-right:6px;"
+                >查看</a>
+                <button
+                  type="button"
+                  class="bl-btn bl-btn-danger-outline bl-btn-sm"
+                  onclick="deleteBlSingle('${escapeHtml(asin)}')"
+                >删除</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+      updateBlSelectionUI();
+    }
+
+    function updateBlSelectionUI() {
+      const checkAllEl = document.getElementById('bl-check-all-page');
+      if (checkAllEl) {
+        checkAllEl.checked = blCurrentPageItems.length > 0 && blCurrentPageItems.every(i => blSelectedAsins.has(i.asin));
+      }
+      const selCount = blSelectedAsins.size;
+      document.getElementById('bl-selected-count-label').textContent = `已勾选 ${selCount} 项`;
+      const batchBtn = document.getElementById('bl-btn-batch-delete');
+      batchBtn.disabled = selCount === 0;
+      batchBtn.textContent = `批量删除 (${selCount})`;
+    }
+
+    function renderBaselinePagination(totalMatched, totalPages) {
+      document.getElementById('bl-pagination-info').textContent =
+        `共 ${totalMatched.toLocaleString()} 条 · 第 ${blCurrentPage} / ${totalPages} 页 (固定 30 条/页)`;
+      document.getElementById('bl-btn-prev').disabled = blCurrentPage <= 1;
+      document.getElementById('bl-btn-next').disabled = blCurrentPage >= totalPages;
+
+      const pages = buildBlPageNumbers(blCurrentPage, totalPages);
+      document.getElementById('bl-page-numbers').innerHTML = pages.map(p => {
+        if (p === '...') return `<span style="padding:0 4px;color:#8A94A9;font-weight:700;">...</span>`;
+        return `<button type="button" class="bl-page-num ${p === blCurrentPage ? 'active' : ''}" onclick="goToBlPage(${p})">${p}</button>`;
+      }).join('');
+    }
+
+    function buildBlPageNumbers(curr, total) {
+      if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+      const res = [1];
+      if (curr > 3) res.push('...');
+      const start = Math.max(2, curr - 1);
+      const end = Math.min(total - 1, curr + 1);
+      for (let i = start; i <= end; i++) res.push(i);
+      if (curr < total - 2) res.push('...');
+      res.push(total);
+      return res;
+    }
+
+    function goToBlPage(page) {
+      if (page < 1 || page > blTotalPages) return;
+      loadBaseline(page);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function handleBlJumpPage() {
+      const input = document.getElementById('bl-jump-page-input');
+      const val = parseInt(input.value, 10);
+      if (isNaN(val) || val < 1 || val > blTotalPages) {
+        showToast(`请输入 1 ~ ${blTotalPages} 之间的有效页码`);
+        return;
+      }
+      input.value = '';
+      goToBlPage(val);
+    }
+
+    function resetBaselineFilters() {
+      document.getElementById('bl-filter-keyword').value = '';
+      document.getElementById('bl-filter-store').value = '';
+      document.getElementById('bl-filter-price-min').value = '';
+      document.getElementById('bl-filter-price-max').value = '';
+      document.getElementById('bl-filter-date').value = 'all';
+      loadBaseline(1);
+      showToast('已重置全部筛选条件');
+    }
+
+    function filterBaselineByStore(sellerId, labelText = '') {
+      const sel = document.getElementById('bl-filter-store');
+      sel.value = sellerId || '';
+      loadBaseline(1);
+      if (sellerId) {
+        showToast(`已锁定店铺：${labelText || sellerId}`);
+      } else {
+        showToast('已清除店铺锁定');
+      }
+    }
+
+    async function locateStoreInBaseline(sellerId, storeLabel) {
+      switchMainView('view-baseline');
+      document.getElementById('bl-filter-keyword').value = '';
+      document.getElementById('bl-filter-price-min').value = '';
+      document.getElementById('bl-filter-price-max').value = '';
+      document.getElementById('bl-filter-date').value = 'all';
+      const sel = document.getElementById('bl-filter-store');
+      if (![...sel.options].some(o => o.value === sellerId)) {
+        const opt = document.createElement('option');
+        opt.value = sellerId;
+        opt.textContent = storeLabel || sellerId;
+        sel.appendChild(opt);
+      }
+      sel.value = sellerId;
+      await loadBaseline(1);
+      showToast(`已从店铺管理定位至 ${storeLabel || sellerId}`);
+    }
+
+    function toggleBlRowSelect(asin, checked) {
+      if (checked) blSelectedAsins.add(asin);
+      else blSelectedAsins.delete(asin);
+      renderBaselineRows();
+    }
+
+    function toggleBlSelectCurrentPage(checked) {
+      blCurrentPageItems.forEach(item => {
+        if (checked) blSelectedAsins.add(item.asin);
+        else blSelectedAsins.delete(item.asin);
+      });
+      renderBaselineRows();
+    }
+
+    function copyBlAsin(asin) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(asin).then(
+          () => showToast(`已复制 ASIN：${asin}`),
+          () => fallbackCopyText(asin)
+        );
+      } else {
+        fallbackCopyText(asin);
+      }
+    }
+
+    function fallbackCopyText(asin) {
+      const ta = document.createElement('textarea');
+      ta.value = asin;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`已复制 ASIN：${asin}`);
+      } catch (e) {
+        showToast(`复制失败，请手动复制：${asin}`);
+      }
+      document.body.removeChild(ta);
+    }
+
+    async function deleteBlSingle(asin) {
+      try {
+        await api(`/api/seen-asins/${encodeURIComponent(asin)}`, { method: 'DELETE' });
+        blSelectedAsins.delete(asin);
+        showToast(`已从基准库移除 ${asin}`);
+        await loadBaseline(blCurrentPage);
+        refreshDashboard();
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    function openBlConfirmModal(title, desc, onConfirm) {
+      document.getElementById('bl-confirm-title').textContent = title;
+      document.getElementById('bl-confirm-desc').textContent = desc;
+      blPendingConfirmFn = onConfirm;
+      document.getElementById('bl-confirm-modal').classList.add('show');
+    }
+
+    function closeBlConfirmModal() {
+      document.getElementById('bl-confirm-modal').classList.remove('show');
+      blPendingConfirmFn = null;
+    }
+
+    document.getElementById('bl-confirm-ok-btn').addEventListener('click', async () => {
+      const fn = blPendingConfirmFn;
+      closeBlConfirmModal();
+      if (typeof fn === 'function') await fn();
+    });
+
+    function confirmBlBatchDelete() {
+      const count = blSelectedAsins.size;
+      if (!count) return;
+      openBlConfirmModal(
+        `确认批量删除 ${count} 个基准 ASIN？`,
+        `即将从基准库（seen_asins）中永久移除已勾选的 ${count} 条记录。移除后若店铺再次扫到这些商品，将重新计入「今日新品」。`,
+        async () => {
+          try {
+            const asins = Array.from(blSelectedAsins);
+            const res = await api('/api/seen-asins/batch-delete', {
+              method: 'POST',
+              body: JSON.stringify({ asins }),
+            });
+            blSelectedAsins.clear();
+            showToast(`已批量从基准库删除 ${res.deleted} 个 ASIN`);
+            await loadBaseline(blCurrentPage);
+            refreshDashboard();
+          } catch (e) {
+            showToast(e.message);
+          }
+        }
+      );
+    }
+
+    function confirmBlClearStore(sellerId, storeLabel, count) {
+      openBlConfirmModal(
+        `确认清理该店全部基准 (${count} 条)？`,
+        `即将清空店铺 ${storeLabel} 名下的全部 ${count} 个存量基准 ASIN，此操作不可撤销。`,
+        async () => {
+          try {
+            const res = await api('/api/seen-asins/batch-delete', {
+              method: 'POST',
+              body: JSON.stringify({ seller_id: sellerId }),
+            });
+            document.getElementById('bl-filter-store').value = '';
+            showToast(`已清空店铺 ${storeLabel} 的全部 ${res.deleted} 条基准记录`);
+            await loadBaseline(1);
+            refreshDashboard();
+          } catch (e) {
+            showToast(e.message);
+          }
+        }
+      );
     }
 
     async function reloadSeedTxt() {
@@ -1498,6 +2316,7 @@
             const activeView = document.querySelector('.view-panel.active')?.id;
             if (activeView === 'view-logs') await loadLogs();
             if (activeView === 'view-fission') await loadFissionResults();
+            if (activeView === 'view-baseline') await loadBaseline(blCurrentPage);
             if (wasRunning && !isRunning) {
               await loadStores();
               await loadArrivals(1);

@@ -82,6 +82,13 @@ app = FastAPI(
 class ImportStoresReq(BaseModel):
     raw_text: str
     is_seed: bool = False
+    first_scan_pick_top5: bool = True
+    first_scan_top_new: int | None = None
+
+
+class BatchDeleteSeenAsinsReq(BaseModel):
+    asins: list[str] = []
+    seller_id: str = ""
 
 
 class ToggleStoreReq(BaseModel):
@@ -169,13 +176,19 @@ def api_import_stores(req: ImportStoresReq) -> dict[str, Any]:
 
     if not lines:
         raise HTTPException(status_code=400, detail="请输入有效的卖家记号或美国站店铺链接")
+    top_new = (
+        req.first_scan_top_new
+        if req.first_scan_top_new is not None
+        else (5 if req.first_scan_pick_top5 else 0)
+    )
     res = db.import_sellers(
         lines,
         source="manual",
         is_seed=req.is_seed,
         skip_deleted=False,
+        first_scan_top_new=top_new,
     )
-    return {"ok": True, **res}
+    return {"ok": True, "first_scan_top_new": top_new, **res}
 
 
 @app.post("/api/stores/reload-seeds")
@@ -343,6 +356,43 @@ def api_get_settings() -> dict[str, Any]:
 def api_save_settings(req: UpdateSettingsReq) -> dict[str, Any]:
     updated = db.update_settings(req.settings)
     return {"ok": True, "settings": updated}
+
+
+@app.get("/api/seen-asins")
+def api_list_seen_asins(
+    keyword: str = Query(default=""),
+    seller_id: str = Query(default=""),
+    price_min: float | None = Query(default=None),
+    price_max: float | None = Query(default=None),
+    date_filter: str = Query(default="all"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=30, ge=1, le=100),
+) -> dict[str, Any]:
+    return db.query_seen_asins(
+        keyword=keyword,
+        seller_id=seller_id,
+        price_min=price_min,
+        price_max=price_max,
+        date_filter=date_filter,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@app.delete("/api/seen-asins/{asin}")
+def api_delete_seen_asin(asin: str) -> dict[str, Any]:
+    deleted = db.delete_seen_asin(asin)
+    if deleted == 0:
+        raise HTTPException(status_code=404, detail="基准库中未找到该 ASIN")
+    return {"ok": True, "deleted": deleted}
+
+
+@app.post("/api/seen-asins/batch-delete")
+def api_batch_delete_seen_asins(req: BatchDeleteSeenAsinsReq) -> dict[str, Any]:
+    if not req.asins and not req.seller_id.strip():
+        raise HTTPException(status_code=400, detail="请至少勾选一条 ASIN 或指定目标店铺")
+    deleted = db.batch_delete_seen_asins(asins=req.asins, seller_id=req.seller_id)
+    return {"ok": True, "deleted": deleted}
 
 
 def run_server(host: str = "127.0.0.1", port: int = 8765) -> None:

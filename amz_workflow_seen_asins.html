@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>基准库管理 · SEEN_ASINS</title>
+  <style>
+    /* ==================== Luminous UI 设计变量 ==================== */
+    :root {
+      --brand: #635BFF;
+      --brand-dark: #473EDB;
+      --brand-soft: #F0EFFF;
+      --canvas: #F7F9FE;
+      --card: #FFFFFF;
+      --border: #E5E9F4;
+      --border-strong: #D5DBED;
+      --text-main: #182033;
+      --text-sub: #536078;
+      --text-muted: #8A94A9;
+      --ok-bg: #ECFDF5;
+      --ok-text: #079669;
+      --ok-border: #C5F3DF;
+      --err-bg: #FEF2F2;
+      --err-text: #DC2626;
+      --err-border: #FECACA;
+      --gradient: linear-gradient(135deg, #4F7CFF 0%, #635BFF 48%, #9B5DE5 100%);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 11px;
+      --shadow-sm: 0 2px 4px rgba(44, 54, 94, .02), 0 12px 32px rgba(67, 77, 130, .06);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text-main);
+      letter-spacing: 0.01em;
+      -webkit-font-smoothing: antialiased;
+      background:
+        radial-gradient(circle at 82% 0%, rgba(196, 181, 253, .22), transparent 32%),
+        radial-gradient(circle at 18% 100%, rgba(165, 243, 252, .18), transparent 34%),
+        var(--canvas);
+    }
+
+    /* 背景浅色点阵纹理 */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: .32;
+      background-image: radial-gradient(rgba(99, 91, 255, .22) .75px, transparent .75px);
+      background-size: 24px 24px;
+      mask-image: linear-gradient(to bottom, black, transparent 78%);
+      -webkit-mask-image: linear-gradient(to bottom, black, transparent 78%);
+    }
+
+    ::selection {
+      background: #DDD9FF;
+      color: #352AA5;
+    }
+
+    .mono {
+      font-family: Consolas, Monaco, "Courier New", monospace;
+    }
+
+    /* ==================== 顶部吸顶毛玻璃 Header ==================== */
+    .top-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, .82);
+      border-bottom: 1px solid rgba(222, 227, 241, .88);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      padding: 16px 32px;
+    }
+
+    .header-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .header-eyebrow {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: .14em;
+      color: var(--brand);
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+
+    .header-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -.035em;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-sub);
+      box-shadow: 0 2px 6px rgba(44, 54, 94, .03);
+    }
+
+    .stat-pill strong {
+      color: var(--text-main);
+      font-weight: 800;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+    }
+
+    .stat-pill.highlight {
+      background: var(--brand-soft);
+      border-color: #DCD8FF;
+      color: var(--brand-dark);
+    }
+
+    .stat-pill.highlight strong {
+      color: var(--brand-dark);
+    }
+
+    /* ==================== 主体容器 ==================== */
+    .main-container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px 32px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* ==================== 通用按钮 ==================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 38px;
+      padding: 8px 16px;
+      border-radius: 11px;
+      font-size: 12.5px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid transparent;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: all .18s ease;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(.975);
+    }
+
+    .btn-primary {
+      color: #FFFFFF;
+      background: var(--gradient);
+      box-shadow: 0 8px 18px rgba(99, 91, 255, .22), inset 0 1px 0 rgba(255, 255, 255, .25);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 24px rgba(99, 91, 255, .3);
+    }
+
+    .btn-outline {
+      color: #3F4962;
+      background: #FFFFFF;
+      border-color: var(--border-strong);
+      box-shadow: 0 2px 6px rgba(46, 57, 94, .03);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      color: var(--brand-dark);
+      border-color: #C4BEFF;
+      background: #FAF9FF;
+    }
+
+    .btn-outline:disabled {
+      color: #A0AABF;
+      background: #F4F6FA;
+      border-color: #E5E9F1;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-danger {
+      color: #FFFFFF;
+      background: #DC2626;
+      border-color: #DC2626;
+      box-shadow: 0 6px 14px rgba(220, 38, 38, .22);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #B91C1C;
+      transform: translateY(-1px);
+    }
+
+    .btn-danger-outline {
+      color: var(--err-text);
+      background: var(--err-bg);
+      border-color: var(--err-border);
+    }
+
+    .btn-danger-outline:hover:not(:disabled) {
+      background: #FEE2E2;
+      border-color: #F87171;
+      color: #B91C1C;
+    }
+
+    .btn-danger-outline:disabled {
+      color: #A0AABF;
+      background: #F4F5F8;
+      border-color: #E5E9F1;
+      cursor: not-allowed;
+    }
+
+    .btn-sm {
+      min-height: 32px;
+      padding: 5px 11px;
+      font-size: 12px;
+      border-radius: 9px;
+    }
+
+    /* ==================== 轻量化筛选工具栏卡片 ==================== */
+    .filter-card {
+      background: var(--card);
+      border: 1px solid rgba(222, 227, 241, .95);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .filter-field {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .filter-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      white-space: nowrap;
+    }
+
+    .tool-input {
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-family: inherit;
+      color: var(--text-main);
+      background: #FFFFFF;
+      outline: none;
+      transition: border-color .18s ease, box-shadow .18s ease;
+    }
+
+    .tool-input:focus {
+      border-color: #A9A2FF;
+      box-shadow: 0 0 0 4px rgba(99, 91, 255, .1);
+    }
+
+    .price-range-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .price-input {
+      width: 92px;
+      text-align: center;
+    }
+
+    /* ==================== 批量操作与状态提示栏 ==================== */
+    .action-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 2px 4px;
+    }
+
+    .action-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .action-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .locked-store-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px 5px 13px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      border: 1px solid #CFCBFF;
+      color: var(--brand-dark);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .locked-store-clear {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(99, 91, 255, .14);
+      color: var(--brand-dark);
+      font-size: 13px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background .15s ease;
+    }
+
+    .locked-store-clear:hover {
+      background: var(--brand);
+      color: #FFFFFF;
+    }
+
+    .status-hint-text {
+      font-size: 12.5px;
+      color: var(--text-sub);
+    }
+
+    .selected-count-text {
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    /* ==================== 单一极简管理表格卡片 ==================== */
+    .table-card {
+      background: var(--card);
+      border: 1px solid rgba(222, 227, 241, .95);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 920px;
+    }
+
+    thead th {
+      text-align: left;
+      background: #F7F8FD;
+      color: #6D7890;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      padding: 13px 15px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 11px 15px;
+      border-bottom: 1px solid #EFF1F6;
+      vertical-align: middle;
+      font-size: 12.5px;
+    }
+
+    tbody tr {
+      transition: background-color .15s ease;
+    }
+
+    tbody tr:hover {
+      background: #FAFAFF;
+    }
+
+    tbody tr.row-selected {
+      background: #F5F4FF;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .row-checkbox {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--brand);
+      cursor: pointer;
+    }
+
+    /* 48×48 白底圆角缩略图 */
+    .thumb-box {
+      width: 48px;
+      height: 48px;
+      border-radius: 11px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .thumb-box img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    /* 可点击复制的 ASIN */
+    .asin-copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-main);
+      font-family: Consolas, Monaco, monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s ease;
+    }
+
+    .asin-copy-btn:hover {
+      background: var(--brand-soft);
+      border-color: #DCD8FF;
+      color: var(--brand-dark);
+    }
+
+    .copy-icon {
+      font-size: 11px;
+      opacity: .55;
+    }
+
+    .asin-copy-btn:hover .copy-icon {
+      opacity: 1;
+    }
+
+    /* 商品标题两行截断 */
+    .title-link {
+      color: var(--text-main);
+      font-weight: 600;
+      text-decoration: none;
+      line-height: 1.45;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      max-width: 460px;
+    }
+
+    .title-link:hover {
+      color: var(--brand);
+    }
+
+    .price-cell {
+      font-weight: 800;
+      color: #202941;
+      font-family: Consolas, monospace;
+      font-size: 13.5px;
+    }
+
+    /* 首见店铺紫色浅底胶囊（点击直接筛选该店） */
+    .store-tag-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #E2DFFF;
+      background: var(--brand-soft);
+      color: var(--brand-dark);
+      font-family: Consolas, Monaco, monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .15s ease;
+    }
+
+    .store-tag-btn:hover {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #FFFFFF;
+      transform: translateY(-1px);
+    }
+
+    /* ==================== 底部固定 30 条分页栏 ==================== */
+    .pagination-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 14px 20px;
+      background: #FAFBFE;
+      border-top: 1px solid #EFF1F6;
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    .page-nav-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .page-num-btn {
+      min-width: 32px;
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: #FFFFFF;
+      color: var(--text-sub);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s ease;
+    }
+
+    .page-num-btn:hover {
+      border-color: #C4BEFF;
+      color: var(--brand-dark);
+      background: #FAF9FF;
+    }
+
+    .page-num-btn.active {
+      background: var(--gradient);
+      border-color: transparent;
+      color: #FFFFFF;
+      box-shadow: 0 5px 12px rgba(99, 91, 255, .24);
+    }
+
+    .page-ellipsis {
+      padding: 0 4px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .page-jump-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: 8px;
+    }
+
+    .page-jump-input {
+      width: 58px;
+      height: 32px;
+      text-align: center;
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .page-jump-input:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(99, 91, 255, .12);
+    }
+
+    /* ==================== 二次确认模态框 ==================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(24, 32, 51, .42);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: 0 24px 60px rgba(34, 42, 82, .22);
+      padding: 22px 24px;
+      animation: fadeUp .2s ease both;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 8px;
+    }
+
+    .modal-desc {
+      font-size: 13px;
+      color: var(--text-sub);
+      line-height: 1.6;
+      margin-bottom: 20px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* ==================== Luminous 毛玻璃 Toast ==================== */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 300;
+      padding: 12px 18px;
+      border-radius: 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #27314A;
+      background: rgba(255, 255, 255, .94);
+      border: 1px solid #DDD9FF;
+      box-shadow: 0 18px 46px rgba(49, 45, 99, .16);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all .22s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==================== 移动端响应式 ==================== */
+    @media (max-width: 768px) {
+      .top-header {
+        padding: 14px 16px;
+      }
+      .main-container {
+        padding: 16px 14px 40px;
+      }
+      .filter-card {
+        padding: 14px;
+      }
+      .filter-field {
+        width: 100%;
+      }
+      .filter-field .tool-input {
+        flex: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 顶部吸顶 Header ==================== -->
+  <header class="top-header">
+    <div class="header-inner">
+      <div>
+        <div class="header-eyebrow">SEEN_ASINS · BASELINE DATABASE</div>
+        <h1 class="header-title">基准库管理</h1>
+      </div>
+
+      <div class="header-right">
+        <span class="stat-pill">总基准 ASIN <strong id="stat-total">1,971</strong></span>
+        <span class="stat-pill">覆盖店铺 <strong id="stat-stores">139</strong></span>
+        <span class="stat-pill highlight">当前命中 <strong id="stat-matched">1,971</strong></span>
+        <button type="button" class="btn btn-primary btn-sm" onclick="demoLocateStore53()">
+          ⚡ 模拟：从店铺管理定位 #053 店铺
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主内容区 ==================== -->
+  <main class="main-container">
+
+    <!-- 1. 顶部轻量化筛选工具栏 -->
+    <section class="filter-card" aria-label="筛选工具栏">
+      <div class="filter-field" style="flex: 1 1 240px;">
+        <input
+          id="filter-keyword"
+          class="tool-input"
+          type="text"
+          style="width:100%;"
+          placeholder="搜索 ASIN 或商品标题关键词..."
+          oninput="handleFilterChange()"
+        />
+      </div>
+
+      <div class="filter-field">
+        <select id="filter-store" class="tool-input" style="min-width:225px;" onchange="handleFilterChange()">
+          <option value="">全部店铺 (139)</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <span class="filter-label">价格区间</span>
+        <div class="price-range-group">
+          <input
+            id="filter-price-min"
+            class="tool-input price-input"
+            type="number"
+            min="0"
+            step="1"
+            placeholder="最低价 $"
+            oninput="handleFilterChange()"
+          />
+          <span style="color:var(--text-muted);">—</span>
+          <input
+            id="filter-price-max"
+            class="tool-input price-input"
+            type="number"
+            min="0"
+            step="1"
+            placeholder="最高价 $"
+            oninput="handleFilterChange()"
+          />
+        </div>
+      </div>
+
+      <div class="filter-field">
+        <select id="filter-date" class="tool-input" style="min-width:170px;" onchange="handleFilterChange()">
+          <option value="all">全部入库日期</option>
+          <option value="today">2026-12-08 (今天)</option>
+          <option value="recent3">最近 3 天</option>
+          <option value="2026-12-05">2026-12-05 (首批建库)</option>
+        </select>
+      </div>
+
+      <button type="button" class="btn btn-outline" onclick="resetFilters()">重置</button>
+    </section>
+
+    <!-- 2. 批量操作提示栏 -->
+    <section class="action-bar">
+      <div class="action-bar-left" id="action-bar-left">
+        <span class="status-hint-text">当前展示全部基准库记录，点击表格中的店铺标签可一键锁定该店</span>
+      </div>
+
+      <div class="action-bar-right">
+        <span class="selected-count-text" id="selected-count-label">已勾选 0 项</span>
+        <button
+          id="btn-batch-delete"
+          type="button"
+          class="btn btn-danger-outline btn-sm"
+          disabled
+          onclick="confirmBatchDelete()"
+        >
+          批量删除 (0)
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. 单一极简管理表格（固定每页 30 条） -->
+    <section class="table-card">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:44px;text-align:center;">
+                <input
+                  id="check-all-page"
+                  class="row-checkbox"
+                  type="checkbox"
+                  title="全选当前页"
+                  onchange="toggleSelectCurrentPage(this.checked)"
+                />
+              </th>
+              <th style="width:74px;">主图</th>
+              <th style="width:148px;">ASIN</th>
+              <th>商品标题</th>
+              <th style="width:94px;">价格</th>
+              <th style="width:210px;">首见店铺</th>
+              <th style="width:116px;">入库日期</th>
+              <th style="width:142px;text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="baseline-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- 4. 固定 30 条分页栏 + 页码直达 -->
+      <div class="pagination-bar">
+        <div id="pagination-info">共 1,971 条 · 第 1 / 66 页 (固定 30 条/页)</div>
+
+        <div class="page-nav-group">
+          <button id="btn-prev" type="button" class="btn btn-outline btn-sm" onclick="goToPage(currentPage - 1)">上一页</button>
+          <div id="page-numbers" style="display:inline-flex;align-items:center;gap:6px;"></div>
+          <button id="btn-next" type="button" class="btn btn-outline btn-sm" onclick="goToPage(currentPage + 1)">下一页</button>
+
+          <div class="page-jump-group">
+            <span>跳至</span>
+            <input
+              id="jump-page-input"
+              class="page-jump-input"
+              type="number"
+              min="1"
+              placeholder="页码"
+              onkeydown="if(event.key==='Enter') handleJumpPage()"
+            />
+            <span>页</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="handleJumpPage()">跳转</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 二次确认模态框 ==================== -->
+  <div id="confirm-modal" class="modal-backdrop" onclick="if(event.target===this) closeConfirmModal()">
+    <div class="modal-card">
+      <div class="modal-title" id="confirm-title">确认删除</div>
+      <div class="modal-desc" id="confirm-desc">删除后这些 ASIN 将移出基准库，下次扫描若再次出现会被重新判定为新品。</div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeConfirmModal()">取消</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirm-ok-btn">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Toast 提示 ==================== -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // ==================== 1. 生成 1,971 条 / 139 家店铺的逼真模拟数据 ====================
+    const REAL_IMAGES = [
+      'https://m.media-amazon.com/images/I/61tkgSYrJtL._AC_UL320_.jpg',
+      'https://m.media-amazon.com/images/I/71-IxfQPaeL._AC_UL320_.jpg',
+      'https://m.media-amazon.com/images/I/61Fy4Chx8CL._AC_UL320_.jpg',
+      'https://m.media-amazon.com/images/I/61A2eljpuPL._AC_UL320_.jpg',
+      'https://m.media-amazon.com/images/I/61w099dNKKL._AC_UL320_.jpg',
+      'https://m.media-amazon.com/images/I/71rmJxZfLbL._AC_UL320_.jpg'
+    ];
+
+    const TITLE_TEMPLATES = [
+      'Horseshoe Socks Horse Leg Costume Covers, 3D-Printed Novelty Horse Hoof Crew Socks',
+      '2027 New Professional Car Dashboard Crack & Leather Scratch Repair Gel Kit (2pcs)',
+      'Invisible Quick-Build Nail Extension Film & Fiberglass Repair Gel Patches (2pcs)',
+      'Warm Breathable Winter Half Face Mask with Detachable Fluffy Ear Covers for Cycling',
+      'Caterpillar Shape Plush Pet Cave Bed, Covered Cat & Small Dog Tent House (Grass Green)',
+      'Funny Peeing Dog Kitchen Sponge Holder, Self-Draining Sink Organizer Caddy',
+      'Heavy Duty Silicone Cable Management Clips, Desktop Cord Organizer for Home Office',
+      'Foldable Travel Makeup Mirror with LED Touch Dimming Light, Rechargeable Vanity Mirror',
+      'Stainless Steel Garlic Press Rocker with Silicone Peeler and Cleaning Brush Set',
+      'Waterproof Under Sink Mat Silicone Cabinet Liner Tray for Kitchen Bathroom Protector'
+    ];
+
+    const VARIANTS = ['Classic', 'Large', '2-Pack', 'Upgraded', 'Pro', 'Mini', 'Value Set', 'Deluxe'];
+    const DATES = ['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'];
+    const PAGE_SIZE = 30;
+
+    // 确定性伪随机生成器，保证刷新后数据稳定逼真
+    function createRng(seed) {
+      let s = seed % 2147483647;
+      if (s <= 0) s += 2147483646;
+      return () => {
+        s = (s * 16807) % 2147483647;
+        return (s - 1) / 2147483646;
+      };
+    }
+
+    const rng = createRng(20261208);
+
+    function randomSellerId(index) {
+      if (index === 52) return 'A1H8KO1D7EYZ37';
+      if (index === 53) return 'A8ZURR7RSSC6Z';
+      if (index === 54) return 'A17UR5MFH3EX5H';
+      if (index === 55) return 'A26ULH47U6GGB8';
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let id = 'A';
+      for (let i = 0; i < 13; i++) {
+        id += chars[Math.floor(rng() * chars.length)];
+      }
+      return id;
+    }
+
+    function generateDataset() {
+      const storeCount = 139;
+      const totalTarget = 1971;
+      const stores = [];
+
+      // 为 139 家店铺分配 13~16 个 ASIN，总和精确等于 1,971，且 #053 精确为 15 个
+      const counts = new Array(storeCount).fill(14);
+      counts[52] = 15; // #053 店铺（索引 52）精确 15 条
+      let currentSum = counts.reduce((a, b) => a + b, 0); // 139*14 + 1 = 1947
+
+      let cursor = 0;
+      while (currentSum < totalTarget) {
+        if (cursor !== 52 && counts[cursor] < 16) {
+          counts[cursor]++;
+          currentSum++;
+        }
+        cursor = (cursor + 1) % storeCount;
+      }
+
+      const items = [];
+      let globalIdx = 0;
+      const asinChars = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';
+
+      for (let s = 1; s <= storeCount; s++) {
+        const no = '#' + String(s).padStart(3, '0');
+        const sid = randomSellerId(s);
+        const storeLabel = `${no} · ${sid}`;
+        stores.push({ no, sid, label: storeLabel });
+
+        const itemCount = counts[s - 1];
+        for (let k = 0; k < itemCount; k++) {
+          globalIdx++;
+          let suffix = '';
+          for (let c = 0; c < 6; c++) {
+            suffix += asinChars[Math.floor(rng() * asinChars.length)];
+          }
+          const asin = `B0HT${suffix}`;
+          const tplIdx = (globalIdx + s) % TITLE_TEMPLATES.length;
+          const variant = VARIANTS[Math.floor(rng() * VARIANTS.length)];
+          const priceNum = Number((4.99 + rng() * 85).toFixed(2));
+
+          // 模拟真实分布：大部分在 12-05 首批建库，其余分布在 12-06 ~ 12-08
+          const rDate = rng();
+          let date = '2026-12-05';
+          if (rDate > 0.88) date = '2026-12-08';
+          else if (rDate > 0.72) date = '2026-12-07';
+          else if (rDate > 0.56) date = '2026-12-06';
+
+          items.push({
+            asin,
+            title: `${TITLE_TEMPLATES[tplIdx]} (${variant})`,
+            price: priceNum,
+            img: REAL_IMAGES[globalIdx % REAL_IMAGES.length],
+            storeNo: no,
+            sellerId: sid,
+            storeLabel,
+            date
+          });
+        }
+      }
+
+      // 默认按入库日期倒序排列，最新入库的排在前面
+      items.sort((a, b) => b.date.localeCompare(a.date));
+      return items;
+    }
+
+    // ==================== 2. 状态管理 ====================
+    let baselineData = generateDataset();
+    let currentPage = 1;
+    let selectedAsins = new Set();
+    let pendingConfirmCallback = null;
+
+    // ==================== 3. 筛选与分页核心逻辑 ====================
+    function getFilteredData() {
+      const kw = (document.getElementById('filter-keyword').value || '').trim().toLowerCase();
+      const storeVal = document.getElementById('filter-store').value;
+      const minRaw = document.getElementById('filter-price-min').value;
+      const maxRaw = document.getElementById('filter-price-max').value;
+      const minPrice = minRaw !== '' ? parseFloat(minRaw) : null;
+      const maxPrice = maxRaw !== '' ? parseFloat(maxRaw) : null;
+      const dateMode = document.getElementById('filter-date').value;
+
+      return baselineData.filter(item => {
+        if (storeVal && item.storeLabel !== storeVal) return false;
+        if (kw && !item.asin.toLowerCase().includes(kw) && !item.title.toLowerCase().includes(kw)) return false;
+        if (minPrice !== null && !isNaN(minPrice) && item.price < minPrice) return false;
+        if (maxPrice !== null && !isNaN(maxPrice) && item.price > maxPrice) return false;
+
+        if (dateMode === 'today' && item.date !== '2026-12-08') return false;
+        if (dateMode === 'recent3' && item.date < '2026-12-06') return false;
+        if (dateMode === '2026-12-05' && item.date !== '2026-12-05') return false;
+
+        return true;
+      });
+    }
+
+    function refreshStoreDropdown() {
+      const sel = document.getElementById('filter-store');
+      const prevVal = sel.value;
+
+      // 统计每个店铺当前剩余的 ASIN 数量
+      const countMap = new Map();
+      baselineData.forEach(item => {
+        countMap.set(item.storeLabel, (countMap.get(item.storeLabel) || 0) + 1);
+      });
+
+      const sortedStores = [...countMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+
+      sel.innerHTML = `<option value="">全部店铺 (${sortedStores.length})</option>` +
+        sortedStores.map(([label, cnt]) =>
+          `<option value="${label}">${label} (${cnt})</option>`
+        ).join('');
+
+      if (countMap.has(prevVal)) {
+        sel.value = prevVal;
+      } else {
+        sel.value = '';
+      }
+
+      document.getElementById('stat-stores').textContent = sortedStores.length.toLocaleString();
+    }
+
+    function handleFilterChange() {
+      currentPage = 1;
+      renderAll();
+    }
+
+    function resetFilters() {
+      document.getElementById('filter-keyword').value = '';
+      document.getElementById('filter-store').value = '';
+      document.getElementById('filter-price-min').value = '';
+      document.getElementById('filter-price-max').value = '';
+      document.getElementById('filter-date').value = 'all';
+      currentPage = 1;
+      renderAll();
+      showToast('已重置全部筛选条件');
+    }
+
+    function filterByStore(storeLabel) {
+      document.getElementById('filter-store').value = storeLabel;
+      currentPage = 1;
+      renderAll();
+      showToast(`已锁定店铺：${storeLabel}`);
+    }
+
+    function demoLocateStore53() {
+      const target = '#053 · A8ZURR7RSSC6Z';
+      const exists = baselineData.some(i => i.storeLabel === target);
+      if (!exists) {
+        showToast('#053 店铺的基准数据已被清空');
+        return;
+      }
+      document.getElementById('filter-keyword').value = '';
+      document.getElementById('filter-price-min').value = '';
+      document.getElementById('filter-price-max').value = '';
+      document.getElementById('filter-date').value = 'all';
+      document.getElementById('filter-store').value = target;
+      currentPage = 1;
+      renderAll();
+      const count = baselineData.filter(i => i.storeLabel === target).length;
+      showToast(`已从店铺管理定位至 #053 店铺，瞬间缩小至 ${count} 条记录`);
+    }
+
+    // ==================== 4. 渲染表格、操作栏与分页 ====================
+    function renderAll() {
+      const filtered = getFilteredData();
+      const totalMatched = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalMatched / PAGE_SIZE));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const startIdx = (currentPage - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+      // 更新顶部统计
+      document.getElementById('stat-total').textContent = baselineData.length.toLocaleString();
+      document.getElementById('stat-matched').textContent = totalMatched.toLocaleString();
+
+      // 更新左侧筛选状态与整店清理按钮
+      const lockedStore = document.getElementById('filter-store').value;
+      const leftBar = document.getElementById('action-bar-left');
+      if (lockedStore) {
+        const storeTotal = baselineData.filter(i => i.storeLabel === lockedStore).length;
+        leftBar.innerHTML = `
+          <span class="locked-store-pill">
+            <span>当前锁定：${lockedStore}</span>
+            <button type="button" class="locked-store-clear" title="清除店铺锁定" onclick="filterByStore('')">×</button>
+          </span>
+          <button type="button" class="btn btn-danger-outline btn-sm" onclick="confirmClearStore('${lockedStore}', ${storeTotal})">
+            🗑 清理该店全部基准 (${storeTotal})
+          </button>
+        `;
+      } else {
+        leftBar.innerHTML = `<span class="status-hint-text">当前展示全部基准库记录，点击表格中的店铺标签可一键锁定该店</span>`;
+      }
+
+      // 渲染表格主体
+      const tbody = document.getElementById('baseline-tbody');
+      if (!pageItems.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align:center;padding:52px 16px;color:var(--text-muted);">
+              没有找到符合当前筛选条件的基准库 ASIN
+            </td>
+          </tr>
+        `;
+      } else {
+        tbody.innerHTML = pageItems.map(item => {
+          const checked = selectedAsins.has(item.asin);
+          return `
+            <tr class="${checked ? 'row-selected' : ''}">
+              <td style="text-align:center;">
+                <input
+                  class="row-checkbox"
+                  type="checkbox"
+                  ${checked ? 'checked' : ''}
+                  onchange="toggleRowSelect('${item.asin}', this.checked)"
+                />
+              </td>
+              <td>
+                <div class="thumb-box">
+                  <img
+                    src="${item.img}"
+                    alt="${item.asin}"
+                    loading="lazy"
+                    onerror="this.src='https://placehold.co/48x48/F0EFFF/635BFF?text=IMG'"
+                  />
+                </div>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="asin-copy-btn"
+                  title="点击复制 ASIN"
+                  onclick="copyAsin('${item.asin}')"
+                >
+                  <span>${item.asin}</span>
+                  <span class="copy-icon">❐</span>
+                </button>
+              </td>
+              <td>
+                <a
+                  class="title-link"
+                  href="https://www.amazon.com/dp/${item.asin}"
+                  target="_blank"
+                  rel="noreferrer"
+                  title="${item.title}"
+                >
+                  ${item.title}
+                </a>
+              </td>
+              <td class="price-cell">$${item.price.toFixed(2)}</td>
+              <td>
+                <button
+                  type="button"
+                  class="store-tag-btn"
+                  title="点击仅看该店铺基准"
+                  onclick="filterByStore('${item.storeLabel}')"
+                >
+                  ${item.storeLabel}
+                </button>
+              </td>
+              <td class="mono" style="color:var(--text-sub);font-size:12px;">${item.date}</td>
+              <td style="text-align:right;white-space:nowrap;">
+                <a
+                  class="btn btn-outline btn-sm"
+                  href="https://www.amazon.com/dp/${item.asin}"
+                  target="_blank"
+                  rel="noreferrer"
+                  style="margin-right:6px;"
+                >查看</a>
+                <button
+                  type="button"
+                  class="btn btn-danger-outline btn-sm"
+                  onclick="deleteSingle('${item.asin}')"
+                >删除</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // 更新勾选状态与批量删除按钮
+      const checkAllEl = document.getElementById('check-all-page');
+      checkAllEl.checked = pageItems.length > 0 && pageItems.every(i => selectedAsins.has(i.asin));
+
+      const selCount = selectedAsins.size;
+      document.getElementById('selected-count-label').textContent = `已勾选 ${selCount} 项`;
+      const batchBtn = document.getElementById('btn-batch-delete');
+      batchBtn.disabled = selCount === 0;
+      batchBtn.textContent = `批量删除 (${selCount})`;
+
+      // 渲染分页栏
+      renderPagination(totalMatched, totalPages);
+    }
+
+    function renderPagination(totalMatched, totalPages) {
+      document.getElementById('pagination-info').textContent =
+        `共 ${totalMatched.toLocaleString()} 条 · 第 ${currentPage} / ${totalPages} 页 (固定 30 条/页)`;
+
+      document.getElementById('btn-prev').disabled = currentPage <= 1;
+      document.getElementById('btn-next').disabled = currentPage >= totalPages;
+
+      const pages = buildPageNumbers(currentPage, totalPages);
+      const container = document.getElementById('page-numbers');
+      container.innerHTML = pages.map(p => {
+        if (p === '...') return `<span class="page-ellipsis">...</span>`;
+        return `<button type="button" class="page-num-btn ${p === currentPage ? 'active' : ''}" onclick="goToPage(${p})">${p}</button>`;
+      }).join('');
+    }
+
+    function buildPageNumbers(curr, total) {
+      if (total <= 7) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+      }
+      const res = [1];
+      if (curr > 3) res.push('...');
+      const start = Math.max(2, curr - 1);
+      const end = Math.min(total - 1, curr + 1);
+      for (let i = start; i <= end; i++) res.push(i);
+      if (curr < total - 2) res.push('...');
+      res.push(total);
+      return res;
+    }
+
+    function goToPage(page) {
+      const totalPages = Math.max(1, Math.ceil(getFilteredData().length / PAGE_SIZE));
+      if (page < 1 || page > totalPages) return;
+      currentPage = page;
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function handleJumpPage() {
+      const input = document.getElementById('jump-page-input');
+      const val = parseInt(input.value, 10);
+      const totalPages = Math.max(1, Math.ceil(getFilteredData().length / PAGE_SIZE));
+      if (isNaN(val) || val < 1 || val > totalPages) {
+        showToast(`请输入 1 ~ ${totalPages} 之间的有效页码`);
+        return;
+      }
+      input.value = '';
+      goToPage(val);
+    }
+
+    // ==================== 5. 勾选、复制与删除操作 ====================
+    function toggleRowSelect(asin, checked) {
+      if (checked) selectedAsins.add(asin);
+      else selectedAsins.delete(asin);
+      renderAll();
+    }
+
+    function toggleSelectCurrentPage(checked) {
+      const filtered = getFilteredData();
+      const startIdx = (currentPage - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+      pageItems.forEach(item => {
+        if (checked) selectedAsins.add(item.asin);
+        else selectedAsins.delete(item.asin);
+      });
+      renderAll();
+    }
+
+    function copyAsin(asin) {
+      const ta = document.createElement('textarea');
+      ta.value = asin;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`已复制 ASIN：${asin}`);
+      } catch (e) {
+        showToast(`复制失败，请手动复制：${asin}`);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function deleteSingle(asin) {
+      baselineData = baselineData.filter(i => i.asin !== asin);
+      selectedAsins.delete(asin);
+      refreshStoreDropdown();
+      renderAll();
+      showToast(`已从基准库移除 ${asin}`);
+    }
+
+    function confirmBatchDelete() {
+      const count = selectedAsins.size;
+      if (!count) return;
+      openConfirmModal(
+        `确认批量删除 ${count} 个基准 ASIN？`,
+        `即将从基准库（seen_asins）中永久移除已勾选的 ${count} 条记录。移除后若店铺再次扫到这些商品，将重新计入「今日新品」。`,
+        () => {
+          baselineData = baselineData.filter(i => !selectedAsins.has(i.asin));
+          selectedAsins.clear();
+          refreshStoreDropdown();
+          renderAll();
+          showToast(`已批量从基准库删除 ${count} 个 ASIN`);
+        }
+      );
+    }
+
+    function confirmClearStore(storeLabel, count) {
+      openConfirmModal(
+        `确认清理该店全部基准 (${count} 条)？`,
+        `即将清空店铺 ${storeLabel} 名下的全部 ${count} 个存量基准 ASIN，此操作不可撤销。`,
+        () => {
+          const toRemove = new Set(
+            baselineData.filter(i => i.storeLabel === storeLabel).map(i => i.asin)
+          );
+          baselineData = baselineData.filter(i => !toRemove.has(i.asin));
+          toRemove.forEach(asin => selectedAsins.delete(asin));
+          document.getElementById('filter-store').value = '';
+          currentPage = 1;
+          refreshStoreDropdown();
+          renderAll();
+          showToast(`已清空店铺 ${storeLabel} 的全部 ${count} 条基准记录`);
+        }
+      );
+    }
+
+    // ==================== 6. 模态框与 Toast 工具 ====================
+    function openConfirmModal(title, desc, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-desc').textContent = desc;
+      pendingConfirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.add('open');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.remove('open');
+      pendingConfirmCallback = null;
+    }
+
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (typeof pendingConfirmCallback === 'function') {
+        pendingConfirmCallback();
+      }
+      closeConfirmModal();
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    // ==================== 7. 初始化 ====================
+    refreshStoreDropdown();
+    renderAll();
+  </script>
+</body>
+</html>
